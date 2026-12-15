@@ -2112,15 +2112,15 @@ func (m PipelineModel) scoreStyle(score float64) lipgloss.Style {
 
 func (m PipelineModel) statusColorMap() map[string]lipgloss.Color {
 	return map[string]lipgloss.Color{
-		"hired":     m.theme.Green, // terminal success — never uncoloured (default) like an unknown status
-		"interview": m.theme.Green,
-		"offer":     m.theme.Green,
-		"applied":   m.theme.Sky,
-		"responded": m.theme.Blue,
-		"evaluated": m.theme.Text,
-		"skip":      m.theme.Red,
-		"rejected":  m.theme.Subtext,
-		"discarded": m.theme.Subtext,
+		data.StateHired:     m.theme.Green, // terminal success — never uncoloured (default) like an unknown status
+		data.StateInterview: m.theme.Green,
+		data.StateOffer:     m.theme.Green,
+		data.StateApplied:   m.theme.Sky,
+		data.StateResponded: m.theme.Blue,
+		data.StateEvaluated: m.theme.Text,
+		data.StateSkip:      m.theme.Red,
+		data.StateRejected:  m.theme.Subtext,
+		data.StateDiscarded: m.theme.Subtext,
 	}
 }
 

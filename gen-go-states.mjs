@@ -7,7 +7,9 @@
 // The Go dashboard cannot parse YAML (no dependency, by design), so this file is the only
 // bridge: ids, labels, terminal flags, aliases and declared forward edges, in registry order.
 // Aliases are carried for tests and tooling; NormalizeStatus keeps its own matcher (it also
-// does substring and Turkish matching the registry does not model).
+// does substring and Turkish matching the registry does not model) but spells every canonical
+// id through the State<Id> constants generated here. The `groups:` subsets are emitted as
+// Group<Name> slices, so Go code never restates a state list (validate-state-machines rule 1).
 import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -18,6 +20,10 @@ export const OUT_REL = 'dashboard/internal/data/states_gen.go';
 
 const q = s => JSON.stringify(String(s)); // Go string literal syntax is a superset-compatible for these values
 const strs = list => `[]string{${list.map(q).join(', ')}}`;
+/** Go identifier part for a registry name: `followup_actionable` -> `FollowupActionable`. */
+/** gofmt-aligned `\tName = value` lines for a const/var block. */
+const aligned = pairs => { const w = Math.max(...pairs.map(([n]) => n.length)); return pairs.map(([n, v]) => `\t${n.padEnd(w)} = ${v}`); };
+export const goName = name => String(name).split(/[^A-Za-z0-9]+/).filter(Boolean).map(w => w[0].toUpperCase() + w.slice(1)).join('');
 
 /** The generated Go source (LF endings, trailing newline). `machine` is loadMachine('application-status'). */
 export function renderGo(machine) {
@@ -43,11 +49,24 @@ export function renderGo(machine) {
     '// InitialStateID is the state a new application starts in.',
     `const InitialStateID = ${q(machine.initial)}`,
     '',
+    '// State ids, one constant per registry state: spell a canonical id through these, never as a literal.',
+    'const (',
+    ...aligned(machine.states.map(s => [`State${goName(s.id)}`, q(s.id)])),
+    ')',
+    '',
     '// States lists every status in registry order.',
     'var States = []State{',
     ...rows,
     '}',
     '',
+    ...(Object.keys(machine.groups).length ? [
+      '// Group<Name> are the ordered subsets declared under groups: in templates/states.yml.',
+      '// Shared slices: read them, never append to or modify them.',
+      'var (',
+      ...aligned(Object.entries(machine.groups).map(([name, ids]) => [`Group${goName(name)}`, strs(ids)])),
+      ')',
+      '',
+    ] : []),
     '// <<< machine:application-status:go:end',
     '',
   ].join('\n');

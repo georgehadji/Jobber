@@ -190,6 +190,7 @@ const SYSTEM_PATHS = [
   'gen-machine-docs.mjs',
   'validate-state-machines.mjs',
   'gen-go-states.mjs',
+  'gen-web-states.mjs',
   'lib/machine-blocks.mjs',
   'lib/state-machine.mjs',
   'lib/machine-vocab.mjs',

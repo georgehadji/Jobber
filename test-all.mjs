@@ -2886,12 +2886,13 @@ try {
   // 55.3b The web used to keep SIX hardcoded copies of the state list (title-case canonical
   // lists + UPPERCASE tab/stage lists); `Hired` (#2050) silently drifted out of ALL of them
   // (#2249). Phase 4.1 (STATE-MACHINES-PLAN §4.4) derives every one from states.yml through
-  // web/src/lib/core/states.ts, so the only copy left is states.ts's degraded-path FALLBACK,
-  // which must mirror states.yml (jobber-ui's find, #2282). web/test-state-model.mjs asserts the
-  // derivation and that no other web file hard-codes the list; here we keep the FALLBACK check.
+  // web/src/lib/core/states.ts. The degraded-path FALLBACK is now generated into
+  // web/src/lib/core/state-model.ts by gen-web-states.mjs (REGISTRY_FALLBACK_DOC) and must still
+  // cover states.yml (jobber-ui's find, #2282). web/test-state-model.mjs asserts the derivation,
+  // equality and that no web file hard-codes the list; here we keep the coverage check.
   const stateLabels = [...statesSrc.matchAll(/^\s+label:\s*"?([A-Za-z]+)"?\s*$/gm)].map((m) => m[1]);
   const webStatusLists = [
-    { file: 'web/src/lib/core/states.ts', re: /const FALLBACK[^=]*=\s*\[([\s\S]*?)\n\];/, upper: false, exclude: [] },
+    { file: 'web/src/lib/core/state-model.ts', re: /export const REGISTRY_FALLBACK_DOC[^=]*=\s*\{([\s\S]*?)\n\};/, upper: false, exclude: [] },
   ];
   if (stateLabels.length > 0) {
     const drift = [];

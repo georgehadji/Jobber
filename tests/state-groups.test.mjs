@@ -22,6 +22,8 @@ const PINNED = {
   reached_offer: 'offer hired'.split(' '),                                                                             // stats everOffer
   followup_actionable: 'applied responded interview'.split(' '),                                                    // followup-cadence ACTIONABLE_STATUSES
   awaiting_reply: 'applied responded'.split(' '),                                                                      // sunset-policy
+  dashboard_priority: 'interview offer responded applied evaluated skip rejected discarded'.split(' '),               // Go career.go priorityOrder
+  closed: 'skip rejected discarded'.split(' '),                                                                          // Go career.go IsClosedStatus
 };
 for (const [name, want] of Object.entries(PINNED)) {
   const got = groupIds(m, name).join(',');

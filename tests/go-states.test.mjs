@@ -9,7 +9,7 @@ import { join } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
 import { loadMachine } from '../lib/state-machine.mjs';
-import { renderGo, OUT_REL } from '../gen-go-states.mjs';
+import { renderGo, goName, OUT_REL } from '../gen-go-states.mjs';
 
 console.log('\ngo dashboard state registry (Phase 4.2)');
 
@@ -21,6 +21,10 @@ const committed = norm(readFileSync(join(ROOT, OUT_REL), 'utf-8'));
 eq('states_gen.go equals a fresh render of templates/states.yml', committed === renderGo(machine), true);
 eq('the header says GENERATED — do not edit', committed.startsWith('// GENERATED — do not edit.'), true);
 eq('every registry state appears with its id and label', machine.states.every(s => committed.includes(`{ID: "${s.id}", Label: "${s.label}", Terminal: ${s.terminal}`)), true);
+eq('every registry state has a State<Id> constant spelling its id', machine.states.every(s => new RegExp(`\\tState${goName(s.id)}\\s+= "${s.id}"\\n`).test(committed)), true);
+eq('every groups: subset is emitted as a Group<Name> slice in registry order', Object.entries(machine.groups).every(([n, ids]) => committed.includes(` = []string{${ids.map(i => `"${i}"`).join(', ')}}`) && new RegExp(`\\tGroup${goName(n)}\\s+=`).test(committed)), true);
+const lessGroup = { ...machine, groups: { ...machine.groups, closed: machine.groups.closed.slice(1) } };
+eq('control: a registry with one group member removed renders a DIFFERENT file', renderGo(lessGroup) !== committed, true);
 
 // control: remove one label from the machine and the render must differ from the committed file
 const tampered = { ...machine, states: machine.states.map((s, i) => (i === 0 ? { ...s, label: s.label + 'X' } : s)) };
