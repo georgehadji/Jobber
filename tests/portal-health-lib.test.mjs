@@ -69,10 +69,12 @@ eq('lib/portal-health.mjs no longer hard-codes the status vocabulary either (der
 // ── 5. the classification is derived from the registry (templates/machines/portal-health.yml) ──────────
 {
   const CLASS_TO_EFFECT = { healthy: 'reset', neutral: 'skip', failure: 'count' };
-  const declared = machine.states.filter((s) => s.streakClass !== undefined);
-  eq('control: the registry declares a streak_class on 8 states (every written state; `unprobed` has none)', [declared.length, machine.states.find((s) => s.id === 'unprobed').streakClass], [8, undefined]);
-  eq('healthEffect(id) == the effect of the state\'s declared streak_class, for every declared state',
-    declared.filter((s) => healthEffect(s.id) !== CLASS_TO_EFFECT[s.streakClass]).map((s) => s.id), []);
-  eq('the three classes are all in use (a constant table could not satisfy this)', [...new Set(declared.map((s) => s.streakClass))].sort(), ['failure', 'healthy', 'neutral']);
+  const classOf = (id) => Object.keys(CLASS_TO_EFFECT).filter((c) => (machine.groups[c] ?? []).includes(id));
+  const declared = machine.states.filter((s) => classOf(s.id).length > 0);
+  eq('control: the registry classifies 8 states, each in exactly one class (every written state; `unprobed` has none)',
+    [declared.length, declared.every((s) => classOf(s.id).length === 1), classOf('unprobed')], [8, true, []]);
+  eq('healthEffect(id) == the effect of the state\'s declared class, for every classified state',
+    declared.filter((s) => healthEffect(s.id) !== CLASS_TO_EFFECT[classOf(s.id)[0]]).map((s) => s.id), []);
+  eq('the three classes are all in use (a constant table could not satisfy this)', Object.keys(CLASS_TO_EFFECT).map((c) => (machine.groups[c] ?? []).length > 0), [true, true, true]);
   eq('aliases and `unprobed` are NOT canonicalized: live/healthy/match/skipped still count as failures (pinned today-behaviour)', ['live', 'healthy', 'match', 'skipped', 'unprobed'].map(healthEffect), ['count', 'count', 'count', 'count', 'count']);
 }

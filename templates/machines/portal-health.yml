@@ -20,9 +20,10 @@
 #   `unprobed` (aliases skipped/unverified/none) is never written to portal-health.tsv; it means
 #   "no health signal" and is the initial state (a company with no record yet).
 #
-# `streak_class` on each state is what lib/portal-health.mjs reads (healthEffect derives from it). A state
-# with no class (`unprobed`) and any string that is not a state id fall into `failure` -- exact id match only,
-# aliases are NOT canonicalized (the log is never rewritten; pinned by tests/machine-portal-health.test.mjs).
+# The streak classes are the `groups:` at the end of this file; lib/portal-health.mjs healthEffect derives
+# from them (healthy resets, neutral skips, failure counts). A state in no group (`unprobed`) and any string
+# that is not a state id fall into `failure` -- exact id match only, aliases are NOT canonicalized (the log
+# is never rewritten; pinned by tests/machine-portal-health.test.mjs).
 #
 # KNOWN DRIFT (pinned by the parity test, NOT fixed here):
 #   * (Resolved) The failure classification used to be copy-pasted three times and drifted once (D12).
@@ -39,46 +40,38 @@ states:
     aliases: [skipped, unverified, none]
     description: No health record yet, or a probe that produced no signal (provider-health `skipped`, discover-ats `unverified`/`none`). Never written to portal-health.tsv. Neutral in spirit; a string like this read from the log would count as a failure today
   - id: reachable
-    streak_class: healthy
     label: Reachable
     terminal: false
     aliases: [live, healthy, match]
     description: The board answered and returned jobs. HEALTHY class, resets the streak. Aliases are verify-portals `live` (also its partial:true probes), provider-health `healthy`, discover-ats `match`
   - id: empty
-    streak_class: healthy
     label: Empty
     terminal: false
     description: The board answered but lists 0 jobs (scan.mjs:2624 downgrades reachable to empty). HEALTHY class, resets the streak; a live board with no openings is reachable. Same spelling in verify-portals and discover-ats
   - id: rate_limited
-    streak_class: neutral
     label: Rate limited
     terminal: false
     description: HTTP 429. NEUTRAL class in scan.mjs and stats.mjs (neither extends nor resets the streak)
   - id: slug_gone
-    streak_class: failure
     label: Slug gone
     terminal: false
     aliases: [missing]
     description: HTTP 404/410, the board slug no longer exists (classifyFetchError). FAILURE class. verify-portals `missing` is the same idea (no board found for the slug)
   - id: network
-    streak_class: failure
     label: Network error
     terminal: false
     aliases: [down]
     description: Abort, timeout, ECONNREFUSED, ENOTFOUND, ETIMEDOUT, fetch failed. FAILURE class. provider-health `down` (timeout, refused, DNS, no response) is the same idea
   - id: auth
-    streak_class: failure
     label: Auth blocked
     terminal: false
     description: HTTP 401/403, typically a WAF blocking the scanner. FAILURE class; recorded as `auth` (before the fix these were logged as healthy forever)
   - id: server
-    streak_class: failure
     label: Server error
     terminal: false
     aliases: [degraded]
     description: HTTP 5xx. FAILURE class. LOSSY alias provider-health `degraded` (API answered but slow >= 3s, or non-2xx) -- a slow 2xx is not a server error, but both mean "answering, unhappy" and both would count as a failure here
   - id: unknown
-    streak_class: failure
     label: Unknown error
     terminal: false
     aliases: [error]
@@ -99,3 +92,9 @@ policy:
   unknown_input: map:unknown
   exit_terminal: force
 writers: [scan.mjs]
+
+# Streak classes read by lib/portal-health.mjs healthEffect (disjoint; failure is also the default).
+groups:
+  healthy: [reachable, empty]
+  neutral: [rate_limited]
+  failure: [slug_gone, network, auth, server, unknown]
