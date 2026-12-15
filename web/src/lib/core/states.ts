@@ -33,7 +33,6 @@ const FALLBACK: CanonicalState[] = REGISTRY_FALLBACK_DOC.states.map((s) => ({
   description: s.description,
   group: s.dashboard_group,
 }));
-const FALLBACK_TRANSITIONS: Record<string, string[]> = REGISTRY_FALLBACK_DOC.transitions;
 
 let cache: CanonicalState[] | null = null;
 let machineCache: StateMachineView | null = null;
@@ -48,7 +47,7 @@ export function readMachine(): StateMachineView {
   } catch {
     /* fall through to fallback */
   }
-  return (machineCache = machineFromDoc({ states: FALLBACK, transitions: FALLBACK_TRANSITIONS })!);
+  return (machineCache = machineFromDoc(REGISTRY_FALLBACK_DOC)!);
 }
 
 export function readCanonicalStates(): CanonicalState[] {

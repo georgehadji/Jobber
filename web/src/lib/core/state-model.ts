@@ -19,16 +19,18 @@ export const STATE_ID = {
 
 /** templates/states.yml as of generation. lib/core/states.ts uses it only when the file is unreadable. */
 export const REGISTRY_FALLBACK_DOC = {
+  initial: "evaluated",
+  policy: { backward_between_live: "correction", unknown_input: "reject", exit_terminal: "force" },
   states: [
-    { id: "evaluated", label: "Evaluated", aliases: ["evaluada"], description: "Offer evaluated with report, pending decision", dashboard_group: "evaluated" },
-    { id: "applied", label: "Applied", aliases: ["aplicado", "enviada", "aplicada", "sent"], description: "Application submitted", dashboard_group: "applied" },
-    { id: "responded", label: "Responded", aliases: ["respondido"], description: "Company has responded (not yet interview)", dashboard_group: "responded" },
-    { id: "interview", label: "Interview", aliases: ["entrevista"], description: "Active interview process", dashboard_group: "interview" },
-    { id: "offer", label: "Offer", aliases: ["oferta"], description: "Offer received", dashboard_group: "offer" },
-    { id: "rejected", label: "Rejected", aliases: ["rechazado", "rechazada"], description: "Rejected by company", dashboard_group: "rejected" },
-    { id: "discarded", label: "Discarded", aliases: ["descartado", "descartada", "cerrada", "cancelada"], description: "Discarded by candidate or offer closed", dashboard_group: "discarded" },
-    { id: "skip", label: "SKIP", aliases: ["no_aplicar", "no aplicar", "skip", "monitor"], description: "Doesn't fit, don't apply", dashboard_group: "skip" },
-    { id: "hired", label: "Hired", aliases: ["contratado", "contratada", "hired", "accepted", "accept"], description: "Offer accepted, job landed!", dashboard_group: "hired" },
+    { id: "evaluated", label: "Evaluated", aliases: ["evaluada"], description: "Offer evaluated with report, pending decision", terminal: false, dashboard_group: "evaluated" },
+    { id: "applied", label: "Applied", aliases: ["aplicado", "enviada", "aplicada", "sent"], description: "Application submitted", terminal: false, dashboard_group: "applied" },
+    { id: "responded", label: "Responded", aliases: ["respondido"], description: "Company has responded (not yet interview)", terminal: false, dashboard_group: "responded" },
+    { id: "interview", label: "Interview", aliases: ["entrevista"], description: "Active interview process", terminal: false, dashboard_group: "interview" },
+    { id: "offer", label: "Offer", aliases: ["oferta"], description: "Offer received", terminal: false, dashboard_group: "offer" },
+    { id: "rejected", label: "Rejected", aliases: ["rechazado", "rechazada"], description: "Rejected by company", terminal: true, dashboard_group: "rejected" },
+    { id: "discarded", label: "Discarded", aliases: ["descartado", "descartada", "cerrada", "cancelada"], description: "Discarded by candidate or offer closed", terminal: true, dashboard_group: "discarded" },
+    { id: "skip", label: "SKIP", aliases: ["no_aplicar", "no aplicar", "skip", "monitor"], description: "Doesn't fit, don't apply", terminal: false, dashboard_group: "skip" },
+    { id: "hired", label: "Hired", aliases: ["contratado", "contratada", "hired", "accepted", "accept"], description: "Offer accepted, job landed!", terminal: true, dashboard_group: "hired" },
   ],
   transitions: {
     "evaluated": ["applied", "responded", "rejected", "discarded", "skip"],

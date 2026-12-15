@@ -9,7 +9,7 @@ import { mkdtempSync, writeFileSync, readFileSync, rmSync, mkdirSync, existsSync
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { writeLockEntry, readLockStrict, hashPluginTree, consentSurface } from '../plugins/_lock.mjs';
-import { lockGate } from '../plugins/_engine.mjs';
+import { lockGate, loadPlugins } from '../plugins/_engine.mjs';
 
 console.log('\nplugin unpinned consent (phase 3.7 remainder)');
 
@@ -17,6 +17,11 @@ function eq(label, got, want) {
   const g = JSON.stringify(got), w = JSON.stringify(want);
   if (g === w) pass(label); else fail(`${label}: got ${g}, want ${w}`);
 }
+const quietAsync = async (fn) => {
+  const e = console.error, w = console.warn, lines = [];
+  console.error = (...a) => lines.push(a.join(' ')); console.warn = (...a) => lines.push(a.join(' '));
+  try { return { value: await fn(), lines }; } finally { console.error = e; console.warn = w; }
+};
 const quiet = (fn) => {
   const e = console.error, w = console.warn, lines = [];
   console.error = (...a) => lines.push(a.join(' ')); console.warn = (...a) => lines.push(a.join(' '));
@@ -73,6 +78,42 @@ try {
   if (b) {
     eq('bundled unpinned plugin with an existing plugins.lock loads (reviewed in-tree)', quiet(() => lockGate(b.manifest, b.r)).value.load, true);
     eq('bundled: ...and is pinned next to the existing entry', ids(b.r), ['bp', 'someone-else']);
+  }
+
+  // ── pre-lock install, through the real loader: grandfathering is decided once for the install ──
+  // Regression: the first pin (here a bundled `ingest` plugin) creates plugins.lock; a later load of a
+  // hand-enabled community `notify` plugin must still be grandfathered, not refused as unconsented.
+  const install = (name, { withLock }) => {
+    const r = join(root, name);
+    const plug = (parent, id, hook, src) => {
+      const dir = join(r, parent, id);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ id, name: id, version: '1.0.0', apiVersion: 1, description: 'fixture', humanInTheLoop: true, hooks: [hook], requiredEnv: [], allowedHosts: [] }));
+      writeFileSync(join(dir, 'index.mjs'), src);
+    };
+    plug('plugins', 'bpx', 'ingest', 'export default { ingest: async () => [] };\n');
+    plug('plugins.local', 'lpx', 'notify', 'export default { notify: async () => {} };\n');
+    plug('plugins.local', 'offx', 'notify', 'export default { notify: async () => {} };\n');
+    mkdirSync(join(r, 'config'), { recursive: true });
+    writeFileSync(join(r, 'config', 'plugins.yml'), 'plugins:\n  bpx:\n    enabled: true\n  lpx:\n    enabled: true\n  offx:\n    enabled: false\n');
+    if (withLock) writeLockEntry(r, 'someone-else', otherEntry);
+    return r;
+  };
+  let pre = null, post = null;
+  try { pre = install('preloader', { withLock: false }); post = install('postloader', { withLock: true }); }
+  catch (e) { warn(`loader fixtures could not be built: ${e.message}`); }
+  if (pre && post) {
+    eq('precondition: the pre-lock fixture has no plugins.lock', existsSync(join(pre, 'plugins.lock')), false);
+    const first = await quietAsync(() => loadPlugins('ingest', { root: pre, dryRun: true }));
+    eq('pre-lock install: the bundled ingest plugin loads', first.value.map((p) => p.id), ['bpx']);
+    eq('pre-lock install: every ENABLED plugin is pinned in that one pass (disabled offx is not)', ids(pre), ['bpx', 'lpx']);
+    const second = await quietAsync(() => loadPlugins('notify', { root: pre, dryRun: true }));
+    eq('pre-lock install: the hand-enabled community notify plugin still loads after the lock exists', second.value.map((p) => p.id), ['lpx']);
+    eq('...with no "never consented" refusal', second.lines.some((l) => l.includes('never consented')), false);
+    // control: the same loader refuses the same plugin when the lock predates it (so the pass above is earned)
+    const refused = await quietAsync(() => loadPlugins('notify', { root: post, dryRun: true }));
+    eq('control: with a pre-existing plugins.lock the loader refuses the unconsented community plugin', [refused.value.map((p) => p.id), refused.lines.some((l) => l.includes('lpx') && l.includes('never consented'))], [[], true]);
+    eq('control: ...and grandfathering did not pin it (it is a no-op once a lock exists)', ids(post), ['someone-else']);
   }
 } finally {
   rmSync(root, { recursive: true, force: true });

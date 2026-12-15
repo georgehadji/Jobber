@@ -23,7 +23,7 @@ import * as yaml from 'js-yaml';
 
 import {
   discoverPlugins, pluginRoots, loadPluginConfig, pluginStatus,
-  runHook, loadDotenvOnce, HOOK_KINDS, loadSkill, resolveSuccessorIds, ID_RE,
+  runHook, loadDotenvOnce, HOOK_KINDS, loadSkill, resolveSuccessorIds, ID_RE, grandfatherPreLockInstall,
 } from './plugins/_engine.mjs';
 import { loadRegistry, findInRegistry, classifySource, sourceBadge, successorFor } from './plugins/_registry.mjs';
 import { readLock, writeLockEntry, removeLockEntry, hashPluginTree, consentSurface } from './plugins/_lock.mjs';
@@ -347,6 +347,9 @@ async function cmdAdd(args) {
 
 async function main() {
   const [cmd, ...rest] = process.argv.slice(2);
+  // These commands may write the FIRST plugins.lock: grandfather what was enabled before it existed,
+  // or creating the lock would turn every other hand-enabled plugin into "never consented to".
+  if (['add', 'enable', 'trust'].includes(cmd)) grandfatherPreLockInstall(ROOT, await loadPluginConfig(ROOT));
   switch (cmd) {
     case undefined:
     case 'list': return cmdList();

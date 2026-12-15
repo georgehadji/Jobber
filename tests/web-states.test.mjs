@@ -24,6 +24,13 @@ eq('state-model.ts carries exactly one fresh registry block', [committed.split(B
 eq('applying the fresh block to the committed file is a no-op', applyBlock(committed, fresh), { found: true, text: committed });
 eq('every registry id appears in STATE_ID and the fallback document', machine.states.every(s => fresh.includes(`{ id: "${s.id}", label: "${s.label}"`) && fresh.includes(`"${s.id}":`)), true);
 
+eq('the fallback carries initial, policy and every terminal flag of the registry',
+  [fresh.includes(`initial: "${machine.initial}",`), Object.entries(machine.policy).every(([k, v]) => fresh.includes(`${k}: "${v}"`)), machine.states.every(s => fresh.includes(`{ id: "${s.id}", label: "${s.label}", aliases: ${JSON.stringify(s.aliases).replace(/","/g, '", "')}, description: ${JSON.stringify(s.description)}, terminal: ${s.terminal},`))],
+  [true, true, true]);
+const otherPolicy = { ...machine, policy: { ...machine.policy, backward_between_live: 'forbidden' } };
+eq('control: a registry with a different policy renders a DIFFERENT block', renderBlock(otherPolicy, groups) !== fresh, true);
+const otherTerminal = { ...machine, states: machine.states.map((s, i) => (i === 0 ? { ...s, terminal: !s.terminal } : s)) };
+eq('control: a registry with one terminal flag flipped renders a DIFFERENT block', renderBlock(otherTerminal, groups) !== fresh, true);
 const tampered = { ...machine, states: machine.states.map((s, i) => (i === 0 ? { ...s, label: s.label + 'X' } : s)) };
 eq('control: one changed label renders a DIFFERENT block (staleness is detectable)', renderBlock(tampered, groups) !== fresh, true);
 const lessEdge = { ...machine, transitions: { ...machine.transitions, applied: [] } };

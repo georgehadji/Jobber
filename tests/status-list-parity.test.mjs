@@ -267,6 +267,7 @@ const SOURCES = {
   },
   'dashboard/internal/ui/screens/pipeline.go': () => {
     const s = read('dashboard/internal/ui/screens/pipeline.go');
+    // getStatusPairs builds its picker from data.GroupFunnel (registry); any hand-written pair left is still read.
     const pairs = [...s.matchAll(/\{i18n\.Current\.\w+,\s*"([^"]+)"\}/g)].map((m) => [m[1].toLowerCase(), m[1].toLowerCase()]);
     // statusGroupOrder = hired + data.PriorityOrder() now; the rest is pinned by dashboard/internal/data/states_test.go.
     const order = block(s, 'statusGroupOrder = append([]string{', '}');

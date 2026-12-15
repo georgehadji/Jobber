@@ -6,6 +6,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
+	"github.com/santifer/jobber/dashboard/internal/data"
+	"github.com/santifer/jobber/dashboard/internal/i18n"
 	"github.com/santifer/jobber/dashboard/internal/model"
 	"github.com/santifer/jobber/dashboard/internal/theme"
 )
@@ -734,6 +736,37 @@ func TestGetStatusPairsUnrecognizedStatusFallsBackToStaticOrder(t *testing.T) {
 	for i := range base {
 		if got[i].Canonical != base[i].Canonical {
 			t.Fatalf("got[%d].Canonical = %q, want %q (static order)", i, got[i].Canonical, base[i].Canonical)
+		}
+	}
+}
+
+// The picker is built from the registry: every state, in the funnel order the hand list used to
+// spell out, each with its localized display name and the exact registry label for the write.
+func TestGetStatusPairsCoversTheRegistryInFunnelOrder(t *testing.T) {
+	got := getStatusPairs("")
+	want := []StatusPair{
+		{i18n.Current.StatusEvaluated, "Evaluated"}, {i18n.Current.StatusApplied, "Applied"},
+		{i18n.Current.StatusResponded, "Responded"}, {i18n.Current.StatusInterview, "Interview"},
+		{i18n.Current.StatusOffer, "Offer"}, {i18n.Current.StatusHired, "Hired"},
+		{i18n.Current.StatusRejected, "Rejected"}, {i18n.Current.StatusDiscarded, "Discarded"},
+		{i18n.Current.StatusSkip, "SKIP"},
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %d pairs, want %d: %v", len(got), len(want), got)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("pair %d = %+v, want %+v", i, got[i], want[i])
+		}
+	}
+	// Control: every registry state is offered exactly once (a state added to states.yml shows up here).
+	seen := map[string]int{}
+	for _, p := range got {
+		seen[data.NormalizeStatus(p.Canonical)]++
+	}
+	for _, s := range data.States {
+		if seen[s.ID] != 1 {
+			t.Errorf("registry state %q offered %d times, want 1", s.ID, seen[s.ID])
 		}
 	}
 }

@@ -549,12 +549,44 @@ function pluginSource(manifest, root) {
  * unrecognised diff status all refuse to load.
  * `deps` is a test seam (inject a diff result or a failing lock write); production passes nothing.
  */
+/** The lock entry recorded when a plugin is pinned without an explicit consent step. */
+function pinEntry(manifest, root) {
+  const tree = hashPluginTree(manifest.dir);
+  return {
+    source: pluginSource(manifest, root), version: manifest.version || '0.0.0',
+    integrity: tree.integrity, files: tree.files, consent: consentSurface(manifest),
+  };
+}
+
+/**
+ * Pre-lock grandfathering, decided ONCE for the whole install. On an install with no plugins.lock
+ * at all (it predates the lock), pin every plugin config/plugins.yml has switched on, of every
+ * hook kind, in one pass. Without this the first pin of any plugin creates plugins.lock, and every
+ * other hand-enabled plugin would then read as "never consented to" (lockGate refuses it).
+ * Callers: loadPlugins, mergeProviderPlugins, and plugins.mjs before a command that writes the lock.
+ * No-op once plugins.lock exists. A failed pin is reported, never silent (that plugin then needs
+ * `node plugins.mjs trust <id>`). Returns the pinned ids. `deps` is a test seam.
+ */
+export function grandfatherPreLockInstall(root, cfg, deps = {}) {
+  if (existsSync(lockPath(root))) return [];
+  const write = deps.write ?? writeLockEntry;
+  const manifests = deps.manifests ?? discoverPlugins(pluginRoots(root), resolveSuccessorIds(root));
+  const pinned = [];
+  for (const manifest of manifests) {
+    if (cfg?.plugins?.[manifest.id]?.enabled !== true) continue;
+    try { write(root, manifest.id, pinEntry(manifest, root)); pinned.push(manifest.id); }
+    catch (err) { console.warn(`⚠️  ${manifest.id}: could not pin it into plugins.lock (${err.message}); run \`node plugins.mjs trust ${manifest.id}\` to pin it`); }
+  }
+  return pinned;
+}
+
 export function lockGate(manifest, root, deps = {}) {
   const diff = deps.diff ?? diffPlugin;
   const write = deps.write ?? writeLockEntry;
   const source = pluginSource(manifest, root);
   // Read before readLockStrict, which returns an empty lock for a missing file: "no lock file
-  // at all" (an install from before plugins.lock existed) is the only grandfathering case.
+  // at all" (an install from before plugins.lock existed) is the only grandfathering case. The
+  // loaders run grandfatherPreLockInstall first, so this branch is only reached by direct callers.
   const lockFileExists = existsSync(lockPath(root));
   let lock;
   // Fail closed: an unreadable lock must not read as "nothing pinned" (that would auto-re-pin and load everything).
@@ -566,11 +598,7 @@ export function lockGate(manifest, root, deps = {}) {
 
   const repin = () => {
     try {
-      const tree = hashPluginTree(manifest.dir);
-      write(root, manifest.id, {
-        source, version: manifest.version || '0.0.0',
-        integrity: tree.integrity, files: tree.files, consent: consentSurface(manifest),
-      });
+      write(root, manifest.id, pinEntry(manifest, root));
     } catch (err) { console.warn(`⚠️  ${manifest.id}: could not re-pin plugins.lock (${err.message}) — loading anyway; run \`node plugins.mjs trust ${manifest.id}\` to pin it`); } // load is not blocked, but the failure is never silent
   };
 
@@ -612,6 +640,7 @@ export function lockGate(manifest, root, deps = {}) {
 
 export async function loadPlugins(kind, { root, dryRun = false }) {
   const cfg = await loadPluginConfig(root);
+  grandfatherPreLockInstall(root, cfg);
   const manifests = discoverPlugins(pluginRoots(root), resolveSuccessorIds(root)).filter(m => m.hooks.includes(kind));
   const out = [];
   for (const manifest of manifests) {
@@ -715,6 +744,7 @@ export async function mergeProviderPlugins(providersMap, { root }) {
   // untouched — fail-open is enforced structurally here, not just emergently.
   try {
     const cfg = await loadPluginConfig(root);
+    grandfatherPreLockInstall(root, cfg);
     const providerManifests = discoverPlugins(pluginRoots(root), resolveSuccessorIds(root)).filter(m => m.hooks.includes('provider'));
     if (providerManifests.length === 0) return;
 

@@ -2898,8 +2898,10 @@ try {
     const drift = [];
     for (const { file, re, upper, exclude } of webStatusLists) {
       const p = join(ROOT, file);
-      if (!existsSync(p)) continue;
-      const block = readFileSync(p, 'utf-8').match(re)?.[1] ?? '';
+      // A moved file or a block the pattern no longer finds is drift too, never a vacuous pass.
+      if (!existsSync(p)) { drift.push(`${file} (file not found)`); continue; }
+      const block = readFileSync(p, 'utf-8').match(re)?.[1];
+      if (block === undefined) { drift.push(`${file} (status list block not found)`); continue; }
       const present = new Set([...block.matchAll(/"([A-Za-z]+)"/g)].map((m) => m[1]));
       const want = (upper ? stateLabels.map((l) => l.toUpperCase()) : stateLabels).filter((l) => !exclude.includes(l));
       const missing = want.filter((l) => !present.has(l));

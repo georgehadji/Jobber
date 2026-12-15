@@ -38,8 +38,8 @@ const PORTAL_HEALTH_FILE = join(ROOT, 'data', 'portal-health.tsv');
 
 const STATUS_MACHINE = loadMachine(APPLICATION_STATUS);
 
-// Bucket display order for byStatus (JSON key order and the summary line); the registry
-// declares Hired last, so this order is kept here. Labels are resolved through the registry.
+// Bucket display order for byStatus (JSON key order and the summary line): the `funnel` group of
+// templates/states.yml (Hired after Offer; the states: list itself declares Hired last).
 const CANONICAL_STATUSES = groupLabels(STATUS_MACHINE, 'funnel');
 
 // In-flight applications. Deliberately NARROWER than the dashboard's

@@ -11,7 +11,8 @@ import (
 )
 
 // Catalog holds all localized UI strings, labels, table headers, and formats
-// for the Go TUI Dashboard. It provides a static, zero-dependency translation architecture.
+// for the Go TUI Dashboard. It provides a static translation architecture; its only project dependency
+// is package data, for the registry labels the English status and tab names are built from.
 type Catalog struct {
 	// Screen banners & general
 	AppTitle       string
