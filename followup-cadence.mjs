@@ -16,7 +16,7 @@ import { join, dirname, relative, sep } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import * as yaml from 'js-yaml';
 import { resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
-import { loadMachine, canonicalize, APPLICATION_STATUS } from './lib/state-machine.mjs';
+import { loadMachine, canonicalize, groupIds, APPLICATION_STATUS } from './lib/state-machine.mjs';
 import { extraStatusId } from './lib/status-extra-aliases.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
@@ -88,7 +88,7 @@ const CADENCE = resolveCadenceConfig();
 // extra-alias table (spellings this script always accepted that states.yml lacks, D2). ---
 const STATUS_MACHINE = loadMachine(APPLICATION_STATUS);
 
-const ACTIONABLE_STATUSES = ['applied', 'responded', 'interview'];
+const ACTIONABLE_STATUSES = groupIds(STATUS_MACHINE, 'followup_actionable');
 
 export function normalizeStatus(raw) {
   const clean = raw.replace(/\*\*/g, '').trim().toLowerCase()

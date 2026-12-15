@@ -12,16 +12,16 @@ console.log('\nstate groups (templates/states.yml groups:)');
 
 const m = loadMachine('application-status');
 const PINNED = {
-  funnel: ['evaluated', 'applied', 'responded', 'interview', 'offer', 'hired', 'rejected', 'discarded', 'skip'], // analyze-patterns FUNNEL_ORDER, stats CANONICAL_STATUSES
-  submitted: ['applied', 'responded', 'interview', 'offer', 'hired', 'rejected', 'discarded'],                    // analyze-patterns SUBMITTED_STATUSES
-  advanced: ['responded', 'interview', 'offer', 'hired'],                                                        // ADVANCED_STATUSES, stats everResponded
-  active: ['applied', 'responded', 'interview', 'offer'],                                                        // stats ACTIVE_STATUSES
-  pursued: ['applied', 'responded', 'interview', 'offer', 'hired', 'rejected'],                                  // stats PURSUED_STATUSES, everApplied
-  answered: ['responded', 'interview', 'offer', 'rejected'],                                                     // company-history RESPONDED_STATUSES
-  reached_interview: ['interview', 'offer', 'hired'],                                                            // stats everInterview
-  reached_offer: ['offer', 'hired'],                                                                             // stats everOffer
-  followup_actionable: ['applied', 'responded', 'interview'],                                                    // followup-cadence ACTIONABLE_STATUSES
-  awaiting_reply: ['applied', 'responded'],                                                                      // sunset-policy
+  funnel: 'evaluated applied responded interview offer hired rejected discarded skip'.split(' '), // analyze-patterns FUNNEL_ORDER, stats CANONICAL_STATUSES
+  submitted: 'applied responded interview offer hired rejected discarded'.split(' '),                    // analyze-patterns SUBMITTED_STATUSES
+  advanced: 'responded interview offer hired'.split(' '),                                                        // ADVANCED_STATUSES, stats everResponded
+  active: 'applied responded interview offer'.split(' '),                                                        // stats ACTIVE_STATUSES
+  pursued: 'applied responded interview offer hired rejected'.split(' '),                                  // stats PURSUED_STATUSES, everApplied
+  answered: 'responded interview offer rejected'.split(' '),                                                     // company-history RESPONDED_STATUSES
+  reached_interview: 'interview offer hired'.split(' '),                                                            // stats everInterview
+  reached_offer: 'offer hired'.split(' '),                                                                             // stats everOffer
+  followup_actionable: 'applied responded interview'.split(' '),                                                    // followup-cadence ACTIONABLE_STATUSES
+  awaiting_reply: 'applied responded'.split(' '),                                                                      // sunset-policy
 };
 for (const [name, want] of Object.entries(PINNED)) {
   const got = groupIds(m, name).join(',');
@@ -32,7 +32,7 @@ const extra = Object.keys(m.groups).filter(k => !(k in PINNED));
 if (extra.length === 0) pass('no group is declared without a pinned pre-migration value');
 else fail(`unpinned groups: ${extra.join(', ')}`);
 
-if (groupLabels(m, 'pursued').join(',') === 'Applied,Responded,Interview,Offer,Hired,Rejected' && groupLabels(m, 'funnel').at(-1) === 'SKIP') pass('groupLabels maps ids to display labels in order');
+if (groupLabels(m, 'pursued').join(' ') === 'Applied Responded Interview Offer Hired Rejected' && groupLabels(m, 'funnel').at(-1) === 'SKIP') pass('groupLabels maps ids to display labels in order');
 else fail(`groupLabels wrong: ${groupLabels(m, 'pursued')}`);
 if (JSON.stringify(describe(m).groups) === JSON.stringify(Object.fromEntries(Object.entries(PINNED)))) pass('describe() exposes groups');
 else fail('describe().groups differs from the pinned groups');

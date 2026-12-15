@@ -247,7 +247,8 @@ const SOURCES = {
   'followup-cadence.mjs': () => registryPairs(read('followup-cadence.mjs'), 'followup-cadence.mjs', { extras: true }),
   'analyze-patterns.mjs': () => {
     const s = read('analyze-patterns.mjs');
-    return [...identity(block(s, 'const FUNNEL_ORDER = [', '];')), ...registryPairs(s, 'analyze-patterns.mjs', { extras: true }), ...lineTargets(s)];
+    // FUNNEL_ORDER now derives from the registry `funnel` group (tests/state-groups.test.mjs pins it).
+    return [...registryPairs(s, 'analyze-patterns.mjs', { extras: true }), ...lineTargets(s)];
   },
   'dashboard/internal/data/career.go': () => {
     const s = read('dashboard/internal/data/career.go');
