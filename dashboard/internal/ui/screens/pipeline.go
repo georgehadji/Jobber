@@ -315,6 +315,10 @@ type PipelineModel struct {
 	// Hired win flow sub-state (Issue 1447)
 	hiredApp  model.CareerApplication
 	hiredStep int // step within overlayHired: 1 = celebration, 2 = story invite, 3 = anonymous stat
+
+	// now is the model's clock (time.Now by default). Injectable so date-dependent output
+	// such as "Weeks to hire" is deterministic in tests; nil also means time.Now.
+	now func() time.Time
 }
 
 // overlayKind names the overlay that owns the keyboard and the screen. At most one is open.
@@ -366,6 +370,7 @@ func NewPipelineModel(t theme.Theme, apps []model.CareerApplication, metrics mod
 		jobberPath: jobberPath,
 		reportCache:   make(map[string]reportSummary),
 		visibleCols:   visible,
+		now:           time.Now,
 	}
 	m.applyFilterAndSort()
 	return m
@@ -1055,7 +1060,11 @@ func (m PipelineModel) calculateWeeksToHire() int {
 	if err != nil {
 		return 1
 	}
-	days := int(time.Since(appDate).Hours() / 24)
+	now := time.Now
+	if m.now != nil {
+		now = m.now
+	}
+	days := int(now().Sub(appDate).Hours() / 24)
 	weeks := (days + 3) / 7
 	if weeks < 1 {
 		weeks = 1
