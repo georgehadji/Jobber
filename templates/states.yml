@@ -83,3 +83,29 @@ transitions:
   discarded: []
   skip:      [evaluated, discarded]
   hired:     []
+
+# Semantic subsets of the states above, declared once (STATE-MACHINES-PLAN Phase 4).
+# Each group is an ORDERED list of state ids; order matters where a script prints it
+# (funnel). Scripts read them via groupIds()/groupLabels() in lib/state-machine.mjs
+# instead of hard-coding label lists; an unknown id fails schema validation.
+groups:
+  # Print/display order of every status bucket (stats byStatus, analyze-patterns funnel).
+  funnel: [evaluated, applied, responded, interview, offer, hired, rejected, discarded, skip]
+  # Was submitted at some point (drops never-applied evaluated and self-filtered skip).
+  submitted: [applied, responded, interview, offer, hired, rejected, discarded]
+  # Advanced past screening; a bare applied does NOT count.
+  advanced: [responded, interview, offer, hired]
+  # In-flight applications (hired is terminal success, evaluated is only a candidate).
+  active: [applied, responded, interview, offer]
+  # Jobs the user actually pursued (also the "ever applied" funnel base).
+  pursued: [applied, responded, interview, offer, hired, rejected]
+  # The company answered; a rejection IS an answer.
+  answered: [responded, interview, offer, rejected]
+  # Reached interview stage or beyond (stats everInterview).
+  reached_interview: [interview, offer, hired]
+  # Reached offer stage or beyond (stats everOffer).
+  reached_offer: [offer, hired]
+  # Follow-up cadence applies to these.
+  followup_actionable: [applied, responded, interview]
+  # Waiting for a reply, so eligible to be sunset when it goes quiet.
+  awaiting_reply: [applied, responded]

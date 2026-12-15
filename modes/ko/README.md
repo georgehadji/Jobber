@@ -56,7 +56,7 @@ language:
 
 - `cv.md`, `pipeline`, `tracker`, `report`, `score`, `archetype`, `proof point`
 - 도구 이름(`Playwright`, `WebSearch`, `WebFetch`, `Read`, `Write`, `Edit`, `Bash`)
-- tracker 상태값(`Evaluated`, `Applied`, `Interview`, `Offer`, `Rejected`)
+- tracker 상태값(<!-- machine:application-status:inline begin -->`Evaluated` → `Applied` → `Responded` → `Interview` → `Offer` → `Hired` / `Rejected` / `Discarded` / `SKIP`<!-- machine:application-status:inline end -->)
 - 코드 조각, 경로, 명령어
 
 이 모드는 한국 테크 업계에서 실제로 쓰는 자연스러운 문체를 지향합니다. 본문은 한국어로 쓰되, `pipeline`, `deployment`, `embedding`, `stack`처럼 현장에서 영어로 쓰는 용어는 억지로 번역하지 않습니다.

@@ -77,7 +77,7 @@ language:
 
 - `cv.md`, `pipeline`, `tracker`, `report`, `score`, `archetype`, `proof point`
 - Tool names (`Playwright`, `WebSearch`, `WebFetch`, `Read`, `Write`, `Edit`, `Bash`)
-- Tracker status values (`Evaluated`, `Applied`, `Interview`, `Offer`, `Rejected`)
+- Tracker status values (<!-- machine:application-status:inline begin -->`Evaluated` → `Applied` → `Responded` → `Interview` → `Offer` → `Hired` / `Rejected` / `Discarded` / `SKIP`<!-- machine:application-status:inline end -->)
 - Code snippets, file paths, commands
 
 Modes वैसी Hindi tech language use करते हैं जैसी Bengaluru, Hyderabad, Pune, और Gurugram की real engineering teams में बोली जाती है: Hindi prose, English technical terms जहाँ यह standard है। "Pipeline" को ज़बरदस्ती "पाइपलाइन" में translate नहीं किया जाता, "Deploy" को "तैनाती" नहीं कहा जाता।

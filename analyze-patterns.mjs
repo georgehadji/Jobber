@@ -19,7 +19,7 @@ import { fileURLToPath } from 'url';
 import { load as yamlLoad } from 'js-yaml';
 import { resolveColumns, parseTrackerRow, normalizeVia } from './tracker-parse.mjs';
 import { readTrackerSafe } from './tracker-utils.mjs';
-import { loadMachine, canonicalize, APPLICATION_STATUS } from './lib/state-machine.mjs';
+import { loadMachine, canonicalize, groupIds, APPLICATION_STATUS } from './lib/state-machine.mjs';
 import { extraStatusId } from './lib/status-extra-aliases.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
@@ -100,16 +100,16 @@ function classifyOutcome(status) {
 // (drop 'evaluated' = never applied, 'skip' = self-filtered). 'hired' counts —
 // a landed job was, by definition, submitted. Module-scoped so the self-test
 // can assert membership and the channel-yield pass and self-test share one set.
-const SUBMITTED_STATUSES = new Set(['applied', 'responded', 'interview', 'offer', 'hired', 'rejected', 'discarded']);
+const SUBMITTED_STATUSES = new Set(groupIds(STATUS_MACHINE, 'submitted'));
 
 // Statuses that count as "advanced past screening" — STRICTER than
 // outcome=='positive': a bare 'applied' (submitted, no reply yet) does NOT
 // count. 'hired' is the furthest advance of all.
-const ADVANCED_STATUSES = new Set(['responded', 'interview', 'offer', 'hired']);
+const ADVANCED_STATUSES = new Set(groupIds(STATUS_MACHINE, 'advanced'));
 
 // Print order for the CONVERSION FUNNEL summary. A status absent here is
-// silently omitted from the printed funnel, so this must track states.yml.
-const FUNNEL_ORDER = ['evaluated', 'applied', 'responded', 'interview', 'offer', 'hired', 'rejected', 'discarded', 'skip'];
+// silently omitted from the printed funnel; the `funnel` group in states.yml owns it.
+const FUNNEL_ORDER = groupIds(STATUS_MACHINE, 'funnel');
 
 function normalizeList(value) {
   if (Array.isArray(value)) return value.map(v => String(v).trim()).filter(Boolean);

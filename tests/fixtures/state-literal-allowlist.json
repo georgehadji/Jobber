@@ -7,14 +7,7 @@
   ],
   "rule1": {
     "analyze-patterns.mjs": [
-      "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip",
-      "applied,discarded,hired,interview,offer,rejected,responded",
-      "applied,hired,interview,offer,responded",
-      "hired,interview,offer,responded"
-    ],
-    "company-history.mjs": [
-      "interview,offer,rejected,responded",
-      "interview,offer,rejected,responded"
+      "applied,hired,interview,offer,responded"
     ],
     "dashboard/internal/data/career.go": [
       "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip",
@@ -29,14 +22,6 @@
     ],
     "dedup-tracker.mjs": [
       "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip"
-    ],
-    "followup-cadence.mjs": [
-      "applied,interview,responded"
-    ],
-    "stats.mjs": [
-      "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip",
-      "applied,hired,interview,offer,rejected,responded",
-      "applied,interview,offer,responded"
     ],
     "test-all.mjs": [
       "applied,discarded,evaluated,interview,offer,rejected"
