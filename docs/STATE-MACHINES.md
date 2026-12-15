@@ -618,7 +618,7 @@ stateDiagram-v2
 | Id | Label | Terminal | Aliases | Description |
 |----|-------|----------|---------|-------------|
 | `added` | `added` | no | (none) | The URL was surfaced to pipeline.md. The ONLY status that can lapse, and only when scan_history.recheck_after_days is set and the row is older than that. Blank/missing status reads as this |
-| `skipped_expired` | `skipped_expired` | yes | (none) | --verify (or the scan agent) judged the posting dead, or its URL was migrated by --rediscover-404. Deduped permanently, even with recheck_after_days set. A false positive here never self-heals |
+| `skipped_expired` | `skipped_expired` | yes | (none) | --verify (or the scan agent) judged the posting dead, or its URL was migrated by --rediscover-404. Deduped permanently, even with recheck_after_days set, UNLESS scan_history.recheck_expired_after_days is set (opt-in), in which case the row lapses once its first_seen date is that many days old, so a false positive can self-heal |
 | `skipped_no_apply_control` | `skipped_no_apply_control` | yes | (none) | --verify loaded the page but found no Apply control. Dropped from pipeline.md; deduped permanently (same flaw as skipped_expired) |
 | `skipped_invalid_url` | `skipped_invalid_url` | yes | (none) | URL guard rejection (invalid_url or unsupported_protocol). Deduped permanently |
 | `skipped_blocked_host` | `skipped_blocked_host` | yes | (none) | URL guard rejection (private or blocked host). Deduped permanently |

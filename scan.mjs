@@ -910,12 +910,20 @@ function daysBetweenIsoDates(start, end) {
   return Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24));
 }
 
-export function shouldDedupScanHistoryRow({ firstSeen, status = SCAN_STATUS.ADDED }, { recheckAfterDays = null, today = new Date().toISOString().slice(0, 10) } = {}) {
+export function shouldDedupScanHistoryRow({ firstSeen, status = SCAN_STATUS.ADDED }, { recheckAfterDays = null, recheckExpiredAfterDays = null, today = new Date().toISOString().slice(0, 10) } = {}) {
   if (PERMANENT_SCAN_HISTORY_STATUSES.has(status)) return true;
   if (status.startsWith(COOLDOWN_PREFIX)) {
     const parts = status.split(':');
     const cooldownUntil = parts[parts.length - 1];
     return today < cooldownUntil;
+  }
+  // Opt-in (scan_history.recheck_expired_after_days): a skipped_expired row lapses once its
+  // first_seen date (the day --verify judged it expired; a re-verify appends a new row) is old
+  // enough. Every other non-added status stays permanent. Unset -> unchanged behaviour.
+  if (status === SCAN_STATUS.EXPIRED && recheckExpiredAfterDays != null) {
+    const expiredAge = daysBetweenIsoDates(firstSeen, today);
+    if (expiredAge == null) return true;
+    return expiredAge < recheckExpiredAfterDays;
   }
   if (status !== SCAN_STATUS.ADDED) return true;
   if (recheckAfterDays == null) return true;
@@ -924,11 +932,14 @@ export function shouldDedupScanHistoryRow({ firstSeen, status = SCAN_STATUS.ADDE
   return ageDays < recheckAfterDays;
 }
 
-function scanHistoryPolicy(config = {}) {
-  const raw = config.scan_history?.recheck_after_days;
-  const parsed = Number.parseInt(raw, 10);
+export function scanHistoryPolicy(config = {}) {
+  const days = raw => {
+    const parsed = Number.parseInt(raw, 10);
+    return Number.isFinite(parsed) && parsed >= 0 ? parsed : null;
+  };
   return {
-    recheckAfterDays: Number.isFinite(parsed) && parsed >= 0 ? parsed : null,
+    recheckAfterDays: days(config.scan_history?.recheck_after_days),
+    recheckExpiredAfterDays: days(config.scan_history?.recheck_expired_after_days),
   };
 }
 
@@ -1304,7 +1315,7 @@ export function companyRoleDedupKey(company, role, canonicalize = defaultCompany
  *
  * @param {{applicationsText?: string, scanHistoryText?: string, pipelineText?: string}} sources
  *   Raw text of each dedupe source; absent sources default to empty.
- * @param {{recheckAfterDays?: number|null, today?: string}} [policy] - Scan-history
+ * @param {{recheckAfterDays?: number|null, recheckExpiredAfterDays?: number|null, today?: string}} [policy] - Scan-history
  *   recheck policy, shared with `loadSeenUrls`.
  * @param {(name: unknown) => string} [canonicalize=defaultCompanyNormalizer] -
  *   Company canonicalizer shared with scan-side dedupe.
@@ -1374,7 +1385,7 @@ function readIfExists(filePath) {
  * @param {(name: unknown) => string} [canonicalize=defaultCompanyNormalizer] -
  *   Company canonicalizer shared with scan-side dedupe.
  * @param {object} [options] - Additional sources and policy.
- * @param {{recheckAfterDays?: number|null, today?: string}} [options.policy] -
+ * @param {{recheckAfterDays?: number|null, recheckExpiredAfterDays?: number|null, today?: string}} [options.policy] -
  *   Scan-history recheck policy, shared with `loadSeenUrls`.
  * @param {string} [options.scanHistoryPath=SCAN_HISTORY_PATH] - Scan-history path.
  * @param {string} [options.pipelinePath=PIPELINE_PATH] - Pipeline inbox path.
@@ -2484,7 +2495,7 @@ async function main() {
   if (employerCheck.checked > 0) {
     console.log(`Employer-board check:  ${employerCheck.checked} job-board offer(s) checked, ${employerCheck.notListed} not on the employer's own board (flagged, nothing dropped)`);
   }
-  if (historyPolicy.recheckAfterDays != null) {
+  if (historyPolicy.recheckAfterDays != null || historyPolicy.recheckExpiredAfterDays != null) {
     console.log(`Recheck eligible:      ${seenUrlState.recheckEligible} old scan-history URL(s)`);
   }
   if (verify) {
