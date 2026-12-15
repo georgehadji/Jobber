@@ -56,7 +56,7 @@ Sengaja tidak diterjemahkan karena merupakan kosakata teknis standar:
 
 - `cv.md`, `pipeline`, `tracker`, `report`, `score`, `archetype`, `proof point`
 - Nama perkakas (`Playwright`, `WebSearch`, `WebFetch`, `Read`, `Write`, `Edit`, `Bash`)
-- Nilai status di tracker (`Evaluated`, `Applied`, `Interview`, `Offer`, `Rejected`)
+- Nilai status di tracker (<!-- machine:application-status:inline begin -->`Evaluated` → `Applied` → `Responded` → `Interview` → `Offer` → `Hired` / `Rejected` / `Discarded` / `SKIP`<!-- machine:application-status:inline end -->)
 - Cuplikan kode, path, perintah
 
 Mode-mode ini memakai Bahasa Indonesia teknis yang natural, seperti yang dipakai tim engineering di Jakarta, Bandung, atau Surabaya: teks umum dalam Bahasa Indonesia, istilah teknis dalam Bahasa Inggris di tempat yang lazim. Tidak ada penerjemahan paksa "Pipeline" menjadi "Saluran" atau "Deploy" menjadi "Penggelaran aplikasi".
