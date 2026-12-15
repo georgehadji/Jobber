@@ -123,12 +123,17 @@ parity('analyze-patterns.mjs plain legitimacy values', LEG, plainTokens(read('an
   eq('control: a missing non-legitimacy key still falls back to `unknown` (only LEGITIMACY changed)', missingOther, 'unknown');
   const tier = parseScoreSummary('---SCORE_SUMMARY---\nCOMPANY: A\nROLE: B\nSCORE: 4.0\nARCHETYPE: x\nLEGITIMACY: Proceed with Caution\n---END_SUMMARY---').legitimacy;
   eq('control: eval-runner.mjs passes a real tier through unchanged and it resolves to its own state', [tier, canonicalize(LEG, tier)?.id], ['Proceed with Caution', 'proceed-with-caution']);
-  // openrouter-runner.mjs cannot be imported without running it: source-text, with a control
+  // openrouter-runner.mjs cannot be imported without running it: source-text, with a control.
+  // Phase 4.5: the fallback is derived from the registry (`${LEGITIMACY_UNCONFIRMED}`), no quoted literal remains.
   const OR = read('openrouter-runner.mjs');
-  const orFallback = [...OR.matchAll(/'\*\*Legitimacy:\*\*\s*([^']+)'/g)].map(m => m[1].trim());
-  eq('openrouter-runner.mjs fallback literal is `unconfirmed` (the canonical Unconfirmed state)', [orFallback, orFallback.map(t => canonicalize(LEG, t)?.id)], [['unconfirmed'], ['unconfirmed']]);
-  eq('control: the openrouter extractor does not match a different quoted header', [...'x = \'**Other:** unconfirmed\''.matchAll(/'\*\*Legitimacy:\*\*\s*([^']+)'/g)].length, 0);
-  eq('the two writers now emit the SAME fallback string (D13), so analyze-patterns groups them together', [evalFallback === orFallback[0], missingKey === orFallback[0]], [true, true]);
+  const quoted = src => [...src.matchAll(/'\*\*Legitimacy:\*\*\s*([^']+)'/g)].map(m => m[1].trim());
+  const derived = src => /`\*\*Legitimacy:\*\* \$\{LEGITIMACY_UNCONFIRMED\}`/.test(src) && /LEGITIMACY_UNCONFIRMED\s*=\s*stateId\(loadMachine\('legitimacy-tier'\), 'unconfirmed'\)/.test(src);
+  eq('openrouter-runner.mjs fallback is derived from the legitimacy-tier machine, no quoted literal remains', [quoted(OR), derived(OR)], [[], true]);
+  eq('control: a quoted-literal version is detected as quoted and not derived', [quoted("x = '**Legitimacy:** unconfirmed'"), derived("x = '**Legitimacy:** unconfirmed'")], [['unconfirmed'], false]);
+  const { stateId } = await import('../lib/machine-vocab.mjs');
+  const regId = stateId(LEG, 'unconfirmed');
+  eq('the registry id the openrouter fallback is built from is the string eval-runner emits (D13: one spelling)', [regId, regId === evalFallback, regId === missingKey], ['unconfirmed', true, true]);
+  eq('control: stateId rejects an unknown state rather than returning undefined', (() => { try { stateId(LEG, 'unknown'); return 'no throw'; } catch { return 'throws'; } })(), 'throws');
   eq('control: the legacy spelling `unknown` is still a declared alias of the same state (old reports keep resolving)', canonicalize(LEG, 'unknown')?.id, 'unconfirmed');
 }
 // Strings the machine CANNOT express — pinned so a future fix is noticed rather than silent.
