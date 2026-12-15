@@ -7,6 +7,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
 
@@ -37,8 +38,17 @@ func goldenModel() PipelineModel {
 	for _, a := range apps {
 		byStatus[data.NormalizeStatus(a.Status)]++
 	}
-	return NewPipelineModel(theme.NewTheme("catppuccin-mocha"), apps, model.PipelineMetrics{Total: len(apps), ByStatus: byStatus}, "..", 120, 40)
+	m := NewPipelineModel(theme.NewTheme("catppuccin-mocha"), apps, model.PipelineMetrics{Total: len(apps), ByStatus: byStatus}, "..", 120, 40)
+	// Pin the clock to the day the goldens were captured: "Weeks to hire" in the
+	// hired/step3 overlay is computed from today, so an unpinned clock makes the
+	// golden drift by a week every week.
+	m.now = func() time.Time { return goldenNow }
+	return m
 }
+
+// goldenNow is the capture date of testdata/overlays.golden (Epsilon, hired from a
+// 2026-05-20 application, renders "Weeks to hire: 25" on this day).
+var goldenNow = time.Date(2026, time.November, 12, 12, 0, 0, 0, time.UTC)
 
 func key(m PipelineModel, ks ...string) PipelineModel {
 	for _, k := range ks {

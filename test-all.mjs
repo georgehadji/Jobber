@@ -1699,6 +1699,21 @@ try {
   } else {
     fail('no-user-data guard has the wrong custom/user-layer paths (#1736)');
   }
+
+  // Personal CV folders must be guarded too: CVs/ once shipped real CVs.
+  // documents/ mirrors USER_PATHS in update-system.mjs.
+  const cvGuardPatterns = ['/^CVs\\//', '/^documents\\//'];
+  const missingFrom = (text) => cvGuardPatterns.filter((p) => !text.includes(p));
+  const missingGuards = missingFrom(guardedPaths);
+  // control: the same check on the guard text with the CVs/ pattern removed must name exactly it
+  const controlMissing = missingFrom(guardedPaths.split(cvGuardPatterns[0]).join(''));
+  if (missingGuards.length > 0) {
+    fail(`no-user-data guard is missing: ${missingGuards.join(', ')}`);
+  } else if (controlMissing.length !== 1 || controlMissing[0] !== cvGuardPatterns[0]) {
+    fail(`control failed: removing ${cvGuardPatterns[0]} from the guard was reported as missing [${controlMissing.join(', ')}]`);
+  } else {
+    pass('no-user-data guard covers personal CV folders (CVs/, documents/), and the check detects a removed pattern');
+  }
 } catch (e) {
   fail(`custom instructions test crashed: ${e.message}`);
 }
