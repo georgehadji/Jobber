@@ -23,6 +23,7 @@ import { roleFuzzyMatch } from './role-matcher.mjs';
 import { parsePdfIndex } from './find.mjs';
 import { LEGACY_COLMAP, detectColumns, resolveScoreStatus, normalizeVia, SEPARATOR_ROW_RE } from './tracker-parse.mjs';
 import { loadMachine, canonicalize, APPLICATION_STATUS } from './lib/state-machine.mjs';
+import { stateAlias } from './lib/machine-vocab.mjs';
 import { extraStatusId } from './lib/status-extra-aliases.mjs';
 import { resolveTrackerPath, trackerLockDirFor, acquireTrackerLock, writeFileAtomic, appendStatusLog, normalizeCompany, cell, gcStaleSentinels } from './tracker-utils.mjs';
 
@@ -163,6 +164,10 @@ try {
 
 // Canonical states and aliases come from the state registry (templates/states.yml).
 const STATUS_MACHINE = loadMachine(APPLICATION_STATUS);
+// PDF cell glyphs, from the pdf-flag machine (Phase 4.5). merge-tracker upgrades ONLY a missing cell (known asymmetry vs sync-pdf-flags).
+const PDF_FLAG_MACHINE = loadMachine('pdf-flag');
+const PDF_MISSING = stateAlias(PDF_FLAG_MACHINE, 'missing');
+const PDF_GENERATED = stateAlias(PDF_FLAG_MACHINE, 'generated');
 
 /**
  * Convert raw addition status text into one canonical tracker state.
@@ -289,16 +294,16 @@ function syncPdfFlags(existingApps, appLines, pdfIndex) {
 
   for (const app of existingApps) {
     const reportNum = extractReportNum(app.report);
-    if (!reportNum || !pdfIndex.has(String(reportNum)) || app.pdf !== '❌') continue;
+    if (!reportNum || !pdfIndex.has(String(reportNum)) || app.pdf !== PDF_MISSING) continue;
 
     const lineIdx = appLines.indexOf(app.raw);
     if (lineIdx < 0) continue;
 
     console.log(`${DRY_RUN ? '🔄 PDF sync (dry-run)' : '🔄 PDF sync'}: #${app.num} ${app.company} — report ${reportNum} now has a generated PDF`);
     if (!DRY_RUN) {
-      const updatedLine = buildRow({ ...app, pdf: '✅' });
+      const updatedLine = buildRow({ ...app, pdf: PDF_GENERATED });
       appLines[lineIdx] = updatedLine;
-      app.pdf = '✅';
+      app.pdf = PDF_GENERATED;
       app.raw = updatedLine;
     }
     changed++;
@@ -814,7 +819,7 @@ for (const file of tsvFiles) {
       console.log(`🔄 Update: #${duplicate.num} ${addition.company} — ${addition.role} (${oldScore}→${newScore})`);
       summaryRows.push({ action: 'update', num: duplicate.num, company: addition.company, role: addition.role, score: `${oldScore}→${newScore}` });
       {
-        const pdf = reportNum && pdfIndex.has(String(reportNum)) ? '✅' : duplicate.pdf;
+        const pdf = reportNum && pdfIndex.has(String(reportNum)) ? PDF_GENERATED : duplicate.pdf;
         const updatedLine = buildRow({
           num: duplicate.num, date: addition.date, company: addition.company,
           role: reportNumMatched ? addition.role : duplicate.role,
@@ -852,7 +857,7 @@ for (const file of tsvFiles) {
     usedNumbers.add(entryNum);
     if (entryNum > maxNum) maxNum = entryNum;
 
-    const pdf = reportNum && pdfIndex.has(String(reportNum)) ? '✅' : addition.pdf;
+    const pdf = reportNum && pdfIndex.has(String(reportNum)) ? PDF_GENERATED : addition.pdf;
     const newLine = buildRow({
       num: entryNum, date: addition.date, company: addition.company, role: addition.role,
       via: addition.via || '—',

@@ -18,10 +18,15 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { extractTrackerReportNumbers, resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
 import { rebuildRow, resolveTrackerPath, openTrackerTransaction } from './tracker-utils.mjs';
+import { loadMachine } from './lib/state-machine.mjs';
+import { stateAlias } from './lib/machine-vocab.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
 const APPS_FILE = resolveTrackerPath(JOBBER);
 const PDF_MANIFEST = process.env.JOBBER_PDF_INDEX || join(JOBBER, 'data', 'pdf-index.tsv');
+
+// PDF cell value for a row whose report has a generated PDF: the pdf-flag machine's `generated` glyph.
+const PDF_GENERATED = stateAlias(loadMachine('pdf-flag'), 'generated');
 
 const flags = { dryRun: false, json: false };
 for (const arg of process.argv.slice(2)) {
@@ -87,11 +92,11 @@ for (let i = 0; i < lines.length; i++) {
   const hasPdf = reportNums.some(num => manifestReports.has(num));
   
   if (hasPdf) {
-    if (row.pdf !== '✅') {
+    if (row.pdf !== PDF_GENERATED) {
       const parts = lines[i].split('|').map(s => s.trim());
       // parts includes leading empty string, so its length is at least colmap max + 1
       while (parts.length <= colmap.pdf) parts.push('');
-      parts[colmap.pdf] = '✅';
+      parts[colmap.pdf] = PDF_GENERATED;
       lines[i] = rebuildRow(parts);
       updated++;
       if (!flags.json && !flags.dryRun) {
