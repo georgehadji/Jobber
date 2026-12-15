@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.7.0](https://github.com/georgehadji/Jobber/compare/web-v0.6.1...web-v0.7.0) (2026-12-15)
+
+
+### Features
+
+* **web:** derive every status list from states.yml via one registry (Phase 4.1) ([f8d678d](https://github.com/georgehadji/Jobber/commit/f8d678da0b7e5680fb06b2a7835302f981ec3e41))
+
+
+### Bug Fixes
+
+* **web:** clear explore phase timers on reset/unmount/new run ([272bbe8](https://github.com/georgehadji/Jobber/commit/272bbe81e152750eea1620200977596545617e55))
+* **web:** job done only on explicit done event ([f21e39a](https://github.com/georgehadji/Jobber/commit/f21e39a17008889f7cefbab08b972dce136fe25c))
+* **web:** status writes report failure honestly ([61816f5](https://github.com/georgehadji/Jobber/commit/61816f5fabf9f63789d1f33c57c44af445e5c359))
+* **web:** terminal status offers no change options; correction only for live states ([59e2079](https://github.com/georgehadji/Jobber/commit/59e207954d2755c17579ceb99a3d5808fd23a2b2))
+
 ## [0.6.1](https://github.com/georgehadji/Jobber/compare/web-v0.6.0...web-v0.6.1) (2026-10-22)
 
 

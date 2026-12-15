@@ -1,5 +1,57 @@
 # Changelog
 
+## [1.26.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.25.1...jobber-v1.26.0) (2026-12-15)
+
+
+### Features
+
+* **dashboard:** confirm-then-force for refused moves out of a terminal state ([f0b6578](https://github.com/georgehadji/Jobber/commit/f0b65780fcde961da940e51dd9aace80b6448553))
+* **dashboard:** generated Go state registry (Phase 4.2 stage 1) ([7ddb970](https://github.com/georgehadji/Jobber/commit/7ddb97009bcc9a539f1bcc0370deb098a4e30591))
+* **dashboard:** Offer and Hired tabs, registry-complete tabs, hired status label (Phase 4.2 stage 3d) ([a8aa788](https://github.com/georgehadji/Jobber/commit/a8aa788e4d88f9326acd44349e072206538cedbc))
+* **dashboard:** single overlay enum, honest status writes (Phase 4.2 stage 3a-c) ([d1ff058](https://github.com/georgehadji/Jobber/commit/d1ff0587c1f0af3410c39ccf621980b4b9c5f2a6))
+* **dashboard:** TUI status writes go through set-status.mjs (Phase 4.2 stage 2) ([c220039](https://github.com/georgehadji/Jobber/commit/c22003913b3a992f7a3fb0bf1b0f7f2549011688))
+* **machines:** declare application-status writers, register validator, drain rule-2 allowlist ([9ee9d58](https://github.com/georgehadji/Jobber/commit/9ee9d58974b55bccfe482a15f199b7e74cbfdcda))
+* **machines:** declare legitimacy-tier, interview-round, interview-round-outcome (proposed, pending D6) ([ed85ddb](https://github.com/georgehadji/Jobber/commit/ed85ddb9893e6a19e0348e91286c8a08d0182b9c))
+* **machines:** declare prose-only apply-gate, triage-verdict, red-flag-level ([de24a73](https://github.com/georgehadji/Jobber/commit/de24a73a9109390318a641e756af777e9a6e9a21))
+* **machines:** generated state-machine blocks in English mode docs ([9d41be0](https://github.com/georgehadji/Jobber/commit/9d41be033a44c36e65f22cb4d7511b7ede6b0753))
+* **machines:** translation freshness ignores generated blocks; tests ([54d6fc9](https://github.com/georgehadji/Jobber/commit/54d6fc9524c35a8bfecd4541914d0c2a8f2006fa))
+* **normalize-statuses:** route status rewrites through the transition gate (Phase 5.3) ([e564b62](https://github.com/georgehadji/Jobber/commit/e564b622ace0557751be8c8859f61eb656e9385e))
+* **providers:** add jobs.ac.uk (UK academic jobs) provider ([8ee73a6](https://github.com/georgehadji/Jobber/commit/8ee73a687cf430e0bf40a05d9f7bd6e2b4620ef9))
+* **providers:** add jobs.ac.uk (UK academic jobs) provider ([9a321fa](https://github.com/georgehadji/Jobber/commit/9a321fafd6be0f5cf09a174acc817a06f112c11a))
+* reply-watch status writes pass the shared transition gate in warn mode (phase 3.4) ([37bf07a](https://github.com/georgehadji/Jobber/commit/37bf07ae2bcba13b584d6b0666d19e8646d756fc))
+* **reply-watch:** enforce the transition gate by default (Phase 5.3) ([0673278](https://github.com/georgehadji/Jobber/commit/0673278521a254688df9a476e51881a6f6b3c9dd))
+* set-status decides transitions through state-machine check() via lib/status-gate.mjs (M1) ([70f7666](https://github.com/georgehadji/Jobber/commit/70f7666117039220e5b9805a0e5b2aa7f43bc420))
+* state-machine runtime (lib/state-machine.mjs) and machines.mjs CLI ([99c9fba](https://github.com/georgehadji/Jobber/commit/99c9fbaf5e5be943ec0a15d335ccb57434bef208))
+* **web:** derive every status list from states.yml via one registry (Phase 4.1) ([f8d678d](https://github.com/georgehadji/Jobber/commit/f8d678da0b7e5680fb06b2a7835302f981ec3e41))
+
+
+### Bug Fixes
+
+* **agent-inbox:** shared file lock + atomic write around add/resolve ([ef61165](https://github.com/georgehadji/Jobber/commit/ef6116541a90f2435866b781b72b66d867c8b3b8))
+* **batch-runner:** state lock adopts lib/file-lock stale rules (ownerless age, recover guard) ([47eaaa4](https://github.com/georgehadji/Jobber/commit/47eaaa403ce19202381e12592bfe0f4f8942ea76))
+* **dashboard:** monitor means skip, matching the registry (D2) ([424bd1c](https://github.com/georgehadji/Jobber/commit/424bd1c1f6f8f4ced76261528ebe8dc39599b4d9))
+* **eval:** fold legitimacy fallback to unconfirmed (D13) ([e6d171e](https://github.com/georgehadji/Jobber/commit/e6d171ec5fad48cce4a149c89e4127a379067d34))
+* **lock:** never delete a fresh lock during stale recovery ([9e489df](https://github.com/georgehadji/Jobber/commit/9e489df8a6744f245e86475f5f5721b96d084fcb))
+* **lock:** re-judge the recover guard before removing it ([f123a07](https://github.com/georgehadji/Jobber/commit/f123a07f6c6fe3a650245a2bedebfcfc8f7c1d72))
+* **notion:** resolve statuses through the registry and warn on unknown ones (M30) ([8301edf](https://github.com/georgehadji/Jobber/commit/8301edfa42fb1bc380507da6f111321fe0efde51))
+* **notion:** serialise export upsert and update every duplicate row ([51200d9](https://github.com/georgehadji/Jobber/commit/51200d96de156f2cccb227a78aa8e81c1e3329af))
+* **pipeline:** mark failed evaluations [!] and parse localized section headers (D11) ([f431bb4](https://github.com/georgehadji/Jobber/commit/f431bb4a728ef0e7d74076428290535db6ef2230))
+* **plugins:** harden plugins.lock writes and lockGate (Phase 3.7) ([0629aa7](https://github.com/georgehadji/Jobber/commit/0629aa732509e5a7fcc11a12a36a5b7ba97891ce))
+* **plugins:** type updateLock mutate callback as boolean|void ([34eef59](https://github.com/georgehadji/Jobber/commit/34eef596e75e023f5f0699bebdd8c3a5e0861187))
+* **plugins:** warn when a bundled plugin is re-pinned without a version bump (D9) ([a4a66d5](https://github.com/georgehadji/Jobber/commit/a4a66d5cfedf35de0051e7e634a2bb43c93a577e))
+* **stats:** treat rate_limited as throttled-not-dead like scan (D12) ([4230864](https://github.com/georgehadji/Jobber/commit/42308648c2a09b883a827023f9fb34586d14b67f))
+* **update:** ship lib/status-gate.mjs (imported by set-status and reply-watch) ([7050de3](https://github.com/georgehadji/Jobber/commit/7050de3ed595fc867061666e01dfa7ea9552f49e))
+* **update:** truthful dismiss message and stale .update-lock recovery ([d6928a8](https://github.com/georgehadji/Jobber/commit/d6928a81273565bef23d70345e66ffdf9f122c60))
+* **web:** clear explore phase timers on reset/unmount/new run ([272bbe8](https://github.com/georgehadji/Jobber/commit/272bbe81e152750eea1620200977596545617e55))
+* **web:** job done only on explicit done event ([f21e39a](https://github.com/georgehadji/Jobber/commit/f21e39a17008889f7cefbab08b972dce136fe25c))
+* **web:** status writes report failure honestly ([61816f5](https://github.com/georgehadji/Jobber/commit/61816f5fabf9f63789d1f33c57c44af445e5c359))
+* **web:** terminal status offers no change options; correction only for live states ([59e2079](https://github.com/georgehadji/Jobber/commit/59e207954d2755c17579ceb99a3d5808fd23a2b2))
+
+
+### Performance Improvements
+
+* **notion:** list the Applications DB once per export, match in memory ([a4c992d](https://github.com/georgehadji/Jobber/commit/a4c992d5a305ff80dab9ae1c17dc874690c75f2b))
+
 ## [1.25.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.25.0...jobber-v1.25.1) (2026-10-22)
 
 
