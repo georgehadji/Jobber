@@ -6,9 +6,6 @@
     "A stale entry (matches nothing) fails the validator."
   ],
   "rule1": {
-    "analyze-patterns.mjs": [
-      "applied,hired,interview,offer,responded"
-    ],
     "dedup-tracker.mjs": [
       "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip"
     ],

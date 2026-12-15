@@ -163,8 +163,14 @@ function lineTargets(src) {
   return pairs;
 }
 
+// Go State<Id> constants (generated into states_gen.go by gen-go-states.mjs): name -> id.
+// NormalizeStatus spells canonical ids through them, so they count as the literal they stand for.
+const GO_STATE_CONST = Object.fromEntries([...readFileSync(join(ROOT, 'dashboard/internal/data/states_gen.go'), 'utf-8')
+  .matchAll(/^\t(State[A-Z]\w*)\s*=\s*"([^"]+)"$/gm)].map((m) => [m[1], m[2]]));
+const goConsts = (line) => [...line.matchAll(/\b(State[A-Z]\w*)\b/g)].map((m) => GO_STATE_CONST[m[1]]).filter(Boolean);
+
 // Go NormalizeStatus: inside `switch {`, the literals of every line accumulate
-// until the next `return "state"`. Clauses wrap over several lines (the
+// until the next `return "state"` (or `return State<Id>`). Clauses wrap over several lines (the
 // discarded clause does), so a per-line `case` match would miss aliases.
 function goNormalizePairs(src) {
   const body = block(src, 'func NormalizeStatus(', '\n}\n');
@@ -175,13 +181,15 @@ function goNormalizePairs(src) {
     const t = raw.trim();
     if (t === 'switch {') { inSwitch = true; continue; }
     if (!inSwitch) continue;
-    const r = t.match(/^return\s+"([a-z]+)"$/);
+    const r = t.match(/^return\s+(?:"([a-z]+)"|(State[A-Z]\w*))$/);
     if (r) {
-      for (const k of pending) pairs.push([k.toLowerCase(), r[1]]);
+      const target = r[1] ?? GO_STATE_CONST[r[2]];
+      if (!target) throw new Error(`NormalizeStatus returns ${r[2]}, which is not a generated State constant`);
+      for (const k of pending) pairs.push([k.toLowerCase(), target]);
       pending = [];
       continue;
     }
-    pending.push(...quoted(t));
+    pending.push(...quoted(t), ...goConsts(t));
   }
   return pairs;
 }

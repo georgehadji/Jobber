@@ -24,6 +24,9 @@ const PINNED = {
   awaiting_reply: 'applied responded'.split(' '),                                                                      // sunset-policy
   dashboard_priority: 'interview offer responded applied evaluated skip rejected discarded'.split(' '),               // Go career.go priorityOrder
   closed: 'skip rejected discarded'.split(' '),                                                                          // Go career.go IsClosedStatus
+  outcome_positive: 'applied responded interview offer hired'.split(' '),                                            // analyze-patterns classifyOutcome positive (order-free set)
+  outcome_negative: 'rejected discarded'.split(' '),                                                                    // analyze-patterns classifyOutcome negative
+  outcome_self_filtered: 'skip'.split(' '),                                                                              // analyze-patterns classifyOutcome self_filtered
 };
 for (const [name, want] of Object.entries(PINNED)) {
   const got = groupIds(m, name).join(',');

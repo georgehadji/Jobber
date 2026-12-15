@@ -46,18 +46,21 @@ var States = []State{
 // Group<Name> are the ordered subsets declared under groups: in templates/states.yml.
 // Shared slices: read them, never append to or modify them.
 var (
-	GroupFunnel             = []string{"evaluated", "applied", "responded", "interview", "offer", "hired", "rejected", "discarded", "skip"}
-	GroupSubmitted          = []string{"applied", "responded", "interview", "offer", "hired", "rejected", "discarded"}
-	GroupAdvanced           = []string{"responded", "interview", "offer", "hired"}
-	GroupActive             = []string{"applied", "responded", "interview", "offer"}
-	GroupPursued            = []string{"applied", "responded", "interview", "offer", "hired", "rejected"}
-	GroupAnswered           = []string{"responded", "interview", "offer", "rejected"}
-	GroupReachedInterview   = []string{"interview", "offer", "hired"}
-	GroupReachedOffer       = []string{"offer", "hired"}
-	GroupFollowupActionable = []string{"applied", "responded", "interview"}
-	GroupAwaitingReply      = []string{"applied", "responded"}
-	GroupDashboardPriority  = []string{"interview", "offer", "responded", "applied", "evaluated", "skip", "rejected", "discarded"}
-	GroupClosed             = []string{"skip", "rejected", "discarded"}
+	GroupFunnel              = []string{"evaluated", "applied", "responded", "interview", "offer", "hired", "rejected", "discarded", "skip"}
+	GroupSubmitted           = []string{"applied", "responded", "interview", "offer", "hired", "rejected", "discarded"}
+	GroupAdvanced            = []string{"responded", "interview", "offer", "hired"}
+	GroupActive              = []string{"applied", "responded", "interview", "offer"}
+	GroupPursued             = []string{"applied", "responded", "interview", "offer", "hired", "rejected"}
+	GroupAnswered            = []string{"responded", "interview", "offer", "rejected"}
+	GroupReachedInterview    = []string{"interview", "offer", "hired"}
+	GroupReachedOffer        = []string{"offer", "hired"}
+	GroupFollowupActionable  = []string{"applied", "responded", "interview"}
+	GroupAwaitingReply       = []string{"applied", "responded"}
+	GroupDashboardPriority   = []string{"interview", "offer", "responded", "applied", "evaluated", "skip", "rejected", "discarded"}
+	GroupClosed              = []string{"skip", "rejected", "discarded"}
+	GroupOutcomePositive     = []string{"applied", "responded", "interview", "offer", "hired"}
+	GroupOutcomeNegative     = []string{"rejected", "discarded"}
+	GroupOutcomeSelfFiltered = []string{"skip"}
 )
 
 // <<< machine:application-status:go:end

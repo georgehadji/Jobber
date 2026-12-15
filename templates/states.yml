@@ -113,3 +113,7 @@ groups:
   dashboard_priority: [interview, offer, responded, applied, evaluated, skip, rejected, discarded]
   # The dashboard counts these as no longer in play (hired is terminal but a live success, so not closed).
   closed: [skip, rejected, discarded]
+  # analyze-patterns outcome classes (disjoint; evaluated is in none, so it stays 'pending').
+  outcome_positive: [applied, responded, interview, offer, hired]
+  outcome_negative: [rejected, discarded]
+  outcome_self_filtered: [skip]

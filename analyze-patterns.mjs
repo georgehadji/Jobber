@@ -86,13 +86,18 @@ function normalizeStatus(raw) {
   return canonicalize(STATUS_MACHINE, clean)?.id ?? extraStatusId(clean) ?? clean;
 }
 
+// Outcome classes are the outcome_* groups of templates/states.yml (disjoint; evaluated is in none).
+const OUTCOME_POSITIVE = new Set(groupIds(STATUS_MACHINE, 'outcome_positive'));
+const OUTCOME_NEGATIVE = new Set(groupIds(STATUS_MACHINE, 'outcome_negative'));
+const OUTCOME_SELF_FILTERED = new Set(groupIds(STATUS_MACHINE, 'outcome_self_filtered'));
+
 function classifyOutcome(status) {
   const s = normalizeStatus(status);
   // 'hired' is the strongest positive outcome — a landed job. It must not fall
   // through to the 'pending' default, which would drag conversion rates down.
-  if (['hired', 'interview', 'offer', 'responded', 'applied'].includes(s)) return 'positive';
-  if (['rejected', 'discarded'].includes(s)) return 'negative';
-  if (['skip'].includes(s)) return 'self_filtered';
+  if (OUTCOME_POSITIVE.has(s)) return 'positive';
+  if (OUTCOME_NEGATIVE.has(s)) return 'negative';
+  if (OUTCOME_SELF_FILTERED.has(s)) return 'self_filtered';
   return 'pending'; // evaluated
 }
 
