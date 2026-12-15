@@ -5,7 +5,7 @@
 //   node gen-web-states.mjs --check         exit 1 (and say why) when the block is stale or missing
 //   node gen-web-states.mjs --root DIR      use DIR instead of the repo root (tests)
 // The web reads templates/states.yml live (lib/core/states.ts). This block carries only what
-// cannot wait for that read: STATE_ID (one constant per state, so code spells an id through the
+// cannot wait for that read: LEGITIMACY_TIERS (legitimacy-tier.yml, for the badge tone), STATE_ID (one constant per state, so code spells an id through the
 // registry instead of a literal) and REGISTRY_FALLBACK_DOC (the document states.ts falls back to
 // when the file is unreadable). state-model.ts stays import-free, so the block lives inside it
 // rather than in a separate module (the node test runner loads it without a bundler).
@@ -13,7 +13,7 @@ import { readFileSync, writeFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import * as yaml from 'js-yaml';
-import { loadMachine } from './lib/state-machine.mjs';
+import { loadMachine, groupIds } from './lib/state-machine.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const OUT_REL = 'web/src/lib/core/state-model.ts';
@@ -24,8 +24,19 @@ export const END = '// <<< machine:application-status:ts:end';
 const q = s => JSON.stringify(String(s));
 const strs = list => `[${list.map(q).join(', ')}]`;
 
-/** The generated TS block (LF line endings, no trailing newline). `groupOf` maps id -> dashboard_group. */
-export function renderBlock(machine, groupOf = {}) {
+export const TONES = ['good', 'warn', 'bad', 'muted'];
+
+/** Legitimacy tier table for the web badge: [{id, label, aliases, tone}] with tone from the yml `groups:`. */
+export function legitimacyTiers(legit) {
+  const toneOf = {};
+  for (const tone of TONES) for (const id of groupIds(legit, tone)) toneOf[id] = tone;
+  const missing = legit.states.filter(s => !toneOf[s.id]).map(s => s.id);
+  if (missing.length) throw new Error(`legitimacy-tier.yml: no tone group (${TONES.join('/')}) for: ${missing.join(', ')}`);
+  return legit.states.map(s => ({ id: s.id, label: s.label, aliases: [...s.aliases], tone: toneOf[s.id] }));
+}
+
+/** The generated TS block (LF line endings, no trailing newline). `groupOf` maps id -> dashboard_group; `tiers` is legitimacyTiers(). */
+export function renderBlock(machine, groupOf = {}, tiers = []) {
   const w = Math.max(...machine.states.map(s => q(s.id).length));
   return [
     BEGIN,
@@ -45,6 +56,11 @@ export function renderBlock(machine, groupOf = {}) {
     ...machine.states.map(s => `    ${q(s.id)}: ${strs(machine.transitions[s.id] ?? [])},`),
     '  } as Record<string, string[]>,',
     '};',
+    '',
+    '/** templates/machines/legitimacy-tier.yml: each tier with its web badge tone (the yml `groups:`). legitimacyTone() matches against it. */',
+    'export const LEGITIMACY_TIERS: { id: string; label: string; aliases: string[]; tone: "good" | "warn" | "bad" | "muted" }[] = [',
+    ...tiers.map(t => `  { id: ${q(t.id)}, label: ${q(t.label)}, aliases: ${strs(t.aliases)}, tone: ${q(t.tone)} },`),
+    '];',
     END,
   ].join('\n');
 }
@@ -72,7 +88,7 @@ function main(argv) {
   const target = join(root, OUT_REL);
   if (!existsSync(target)) { console.error(`gen-web-states: ${OUT_REL} is missing`); return 2; }
   const source = readFileSync(target, 'utf-8');
-  const block = renderBlock(loadMachine('application-status', { root }), dashboardGroups(root));
+  const block = renderBlock(loadMachine('application-status', { root }), dashboardGroups(root), legitimacyTiers(loadMachine('legitimacy-tier', { root })));
   const { found, text } = applyBlock(source, block);
   if (!found) { console.error(`gen-web-states: marker lines not found in ${OUT_REL}`); return 2; }
   if (argv.includes('--check')) {

@@ -9,7 +9,7 @@ import { join, dirname } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
 import { loadMachine } from '../lib/state-machine.mjs';
-import { renderBlock, applyBlock, dashboardGroups, OUT_REL, BEGIN, END } from '../gen-web-states.mjs';
+import { renderBlock, applyBlock, dashboardGroups, legitimacyTiers, OUT_REL, BEGIN, END } from '../gen-web-states.mjs';
 
 console.log('\nweb compiled-in state registry (gen-web-states.mjs)');
 
@@ -18,7 +18,9 @@ const norm = t => t.replace(/\r\n/g, '\n');
 const machine = loadMachine('application-status');
 const groups = dashboardGroups(ROOT);
 const committed = norm(readFileSync(join(ROOT, OUT_REL), 'utf-8'));
-const fresh = renderBlock(machine, groups);
+const legit = loadMachine('legitimacy-tier');
+const tiers = legitimacyTiers(legit);
+const fresh = renderBlock(machine, groups, tiers);
 
 eq('state-model.ts carries exactly one fresh registry block', [committed.split(BEGIN).length - 1, committed.includes(fresh)], [1, true]);
 eq('applying the fresh block to the committed file is a no-op', applyBlock(committed, fresh), { found: true, text: committed });
@@ -28,13 +30,20 @@ eq('the fallback carries initial, policy and every terminal flag of the registry
   [fresh.includes(`initial: "${machine.initial}",`), Object.entries(machine.policy).every(([k, v]) => fresh.includes(`${k}: "${v}"`)), machine.states.every(s => fresh.includes(`{ id: "${s.id}", label: "${s.label}", aliases: ${JSON.stringify(s.aliases).replace(/","/g, '", "')}, description: ${JSON.stringify(s.description)}, terminal: ${s.terminal},`))],
   [true, true, true]);
 const otherPolicy = { ...machine, policy: { ...machine.policy, backward_between_live: 'forbidden' } };
-eq('control: a registry with a different policy renders a DIFFERENT block', renderBlock(otherPolicy, groups) !== fresh, true);
+eq('control: a registry with a different policy renders a DIFFERENT block', renderBlock(otherPolicy, groups, tiers) !== fresh, true);
 const otherTerminal = { ...machine, states: machine.states.map((s, i) => (i === 0 ? { ...s, terminal: !s.terminal } : s)) };
-eq('control: a registry with one terminal flag flipped renders a DIFFERENT block', renderBlock(otherTerminal, groups) !== fresh, true);
+eq('control: a registry with one terminal flag flipped renders a DIFFERENT block', renderBlock(otherTerminal, groups, tiers) !== fresh, true);
 const tampered = { ...machine, states: machine.states.map((s, i) => (i === 0 ? { ...s, label: s.label + 'X' } : s)) };
-eq('control: one changed label renders a DIFFERENT block (staleness is detectable)', renderBlock(tampered, groups) !== fresh, true);
+eq('control: one changed label renders a DIFFERENT block (staleness is detectable)', renderBlock(tampered, groups, tiers) !== fresh, true);
 const lessEdge = { ...machine, transitions: { ...machine.transitions, applied: [] } };
-eq('control: one removed edge renders a DIFFERENT block', renderBlock(lessEdge, groups) !== fresh, true);
+eq('control: one removed edge renders a DIFFERENT block', renderBlock(lessEdge, groups, tiers) !== fresh, true);
+eq('the block carries every legitimacy tier id, label, alias and tone from the registry',
+  legit.states.every(st => { const t = tiers.find(x => x.id === st.id); return fresh.includes(`{ id: ${JSON.stringify(st.id)}, label: ${JSON.stringify(st.label)}, aliases: [${st.aliases.map(a => JSON.stringify(a)).join(', ')}], tone: ${JSON.stringify(t.tone)} },`); }), true);
+eq('legitimacy tiers: the three tiers map good/warn/bad and unconfirmed is muted', tiers.map(t => [t.id, t.tone]),
+  [['unconfirmed', 'muted'], ['high-confidence', 'good'], ['proceed-with-caution', 'warn'], ['suspicious', 'bad']]);
+eq('control: one changed tier tone renders a DIFFERENT block', renderBlock(machine, groups, tiers.map((t, i) => (i === 1 ? { ...t, tone: 'bad' } : t))) !== fresh, true);
+eq('control: one dropped tier alias renders a DIFFERENT block', renderBlock(machine, groups, tiers.map((t, i) => (i === 1 ? { ...t, aliases: t.aliases.slice(1) } : t))) !== fresh, true);
+eq('control: a tier with no tone group is refused, naming it', (() => { try { legitimacyTiers({ ...legit, groups: { ...legit.groups, muted: [] } }); return 'accepted'; } catch (e) { return /unconfirmed/.test(e.message) ? 'refused' : e.message; } })(), 'refused');
 eq('control: a file without the markers is not found (never treated as fresh)', applyBlock('const x = 1;\n', fresh).found, false);
 
 const cli = spawnSync(NODE, [join(ROOT, 'gen-web-states.mjs'), '--check'], { encoding: 'utf-8' });
@@ -47,6 +56,8 @@ try {
   mkdirSync(join(tmp, 'templates'), { recursive: true });
   mkdirSync(join(tmp, dirname(OUT_REL)), { recursive: true });
   cpSync(join(ROOT, 'templates/states.yml'), join(tmp, 'templates/states.yml'));
+  mkdirSync(join(tmp, 'templates/machines'), { recursive: true });
+  cpSync(join(ROOT, 'templates/machines/legitimacy-tier.yml'), join(tmp, 'templates/machines/legitimacy-tier.yml'));
   writeFileSync(join(tmp, OUT_REL), committed);
 } catch (e) {
   warn(`web-states sandbox could not be built: ${e.message}`);
