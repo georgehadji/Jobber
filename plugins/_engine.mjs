@@ -28,7 +28,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import { resolveAndValidate } from './_net.mjs';
-import { readLock, readLockStrict, writeLockEntry, diffPlugin, hashPluginTree, consentSurface } from './_lock.mjs';
+import { readLock, readLockStrict, writeLockEntry, diffPlugin, hashPluginTree, consentSurface, lockPath } from './_lock.mjs';
 import { loadRegistry } from './_registry.mjs';
 import { PROVIDERS } from '../lib/llm-providers.mjs';
 
@@ -553,6 +553,9 @@ export function lockGate(manifest, root, deps = {}) {
   const diff = deps.diff ?? diffPlugin;
   const write = deps.write ?? writeLockEntry;
   const source = pluginSource(manifest, root);
+  // Read before readLockStrict, which returns an empty lock for a missing file: "no lock file
+  // at all" (an install from before plugins.lock existed) is the only grandfathering case.
+  const lockFileExists = existsSync(lockPath(root));
   let lock;
   // Fail closed: an unreadable lock must not read as "nothing pinned" (that would auto-re-pin and load everything).
   try { lock = readLockStrict(root); } catch (err) { warnSkip(manifest.id, err.message); return { load: false }; }
@@ -572,7 +575,15 @@ export function lockGate(manifest, root, deps = {}) {
   };
 
   switch (d.status) {
-    case 'unpinned': repin(); return { load: true };            // grandfathered hand-enable → pin so future tampering is caught
+    case 'unpinned':
+      // Bundled plugins are reviewed in-tree, and an install with no plugins.lock at all predates
+      // the lock: pin on first load so future tampering is caught. A NON-bundled plugin that is
+      // enabled while a lock exists but has no entry of its own was never consented to (a hand
+      // edit of config/plugins.yml, or a lost entry): refuse until the user sees its capability
+      // card (docs/AUDIT-FIX-PLAN.md:313, STATE-MACHINES-PLAN 3.7).
+      if (source === 'bundled' || !lockFileExists) { repin(); return { load: true }; }
+      warnSkip(manifest.id, `enabled but never consented to (no entry in plugins.lock). Review its capabilities, then \`node plugins.mjs enable ${manifest.id} --confirm\``);
+      return { load: false };
     case 'match': return { load: true };
     case 'legit-update':
       // `version` is author-controlled, so a bump alone proves nothing for code that is not
