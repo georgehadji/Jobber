@@ -17,6 +17,8 @@ import {
   openTrackerTransaction, rebuildRow, resolveTrackerPath,
 } from './tracker-utils.mjs';
 import { resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
+import { loadMachine, canonicalize, stateRank, APPLICATION_STATUS } from './lib/state-machine.mjs';
+import { extraStatusId } from './lib/status-extra-aliases.mjs';
 
 const CAREER_OPS = dirname(fileURLToPath(import.meta.url));
 // Support both layouts: data/applications.md (boilerplate) and applications.md
@@ -28,37 +30,11 @@ const DRY_RUN = process.argv.includes('--dry-run');
 // Ensure the target tracker directory exists in both normal and fixture mode.
 mkdirSync(dirname(APPS_FILE), { recursive: true });
 
-// Status advancement order (higher = more advanced in pipeline)
-// Aplicado > Rechazado because active application > terminal state
-const STATUS_RANK = {
-  // English canonicals (states.yml labels)
-  'skip': 0,
-  'discarded': 0,
-  'rejected': 1,
-  'evaluated': 2,
-  'applied': 3,
-  'responded': 4,
-  'interview': 5,
-  'offer': 6,
-  // Terminal success outranks everything: a Hired row must never lose to a duplicate.
-  'hired': 7,
-  'accepted': 7,
-  'accept': 7,
-  'contratado': 7,
-  'contratada': 7,
-  // Spanish aliases — kept for backwards compat with existing tracker data
-  'no_aplicar': 0,
-  'no aplicar': 0,
-  'descartado': 0,
-  'descartada': 0,
-  'rechazado': 1,  // Terminal — below active states
-  'rechazada': 1,
-  'evaluada': 2,
-  'aplicado': 3,
-  'respondido': 4,
-  'entrevista': 5,
-  'oferta': 6,
-};
+// Status advancement order (higher = more advanced in pipeline), declared once as `rank:` in
+// templates/states.yml. Spellings resolve exactly as merge-tracker does: the registry first
+// (labels, ids, aliases), then the shared extra spellings (D2). Unknown -> 0 (conservative).
+const STATUS_MACHINE = loadMachine(APPLICATION_STATUS);
+const APPLIED_RANK = stateRank(STATUS_MACHINE, 'applied');
 
 /**
  * Normalize a company name into the grouping key used by deduplication.
@@ -105,10 +81,12 @@ function normalizeStatus(status) {
  * is treated conservatively rather than promoted.
  *
  * @param {string} status - Raw or normalized status value.
- * @returns {number} Numeric rank from STATUS_RANK, or 0 for unknown statuses.
+ * @returns {number} Registry rank (templates/states.yml), or 0 for unknown statuses.
  */
 function statusRank(status) {
-  return STATUS_RANK[normalizeStatus(status)] || 0;
+  const clean = normalizeStatus(status);
+  const hit = canonicalize(STATUS_MACHINE, clean) ?? canonicalize(STATUS_MACHINE, extraStatusId(clean));
+  return (hit && stateRank(STATUS_MACHINE, hit.id)) || 0;
 }
 
 /**
@@ -122,7 +100,7 @@ function statusRank(status) {
  * @returns {boolean} True when the row is Applied, Responded, Interview, or Offer.
  */
 function isAdvancedStatus(status) {
-  return statusRank(status) >= STATUS_RANK.applied;
+  return statusRank(status) >= APPLIED_RANK;
 }
 
 /**
