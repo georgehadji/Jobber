@@ -27,6 +27,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 
 import { roleFuzzyMatch } from './role-matcher.mjs';
 import { normalizeCompanyName } from './lib/company-name.mjs';
+import { SCAN_STATUS } from './lib/scan-history-status.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
 const SCAN_HISTORY_PATH = join(JOBBER, 'data/scan-history.tsv');
@@ -71,7 +72,7 @@ export function parseScanHistory(content) {
   for (const line of lines.slice(hasHeader ? 1 : 0)) {
     const cols = line.split('\t');
     if (cols.length < 5) continue;
-    const [url, firstSeen, portal = '', title = '', company = '', status = 'added', location = ''] = cols;
+    const [url, firstSeen, portal = '', title = '', company = '', status = SCAN_STATUS.ADDED, location = ''] = cols;
     const date = parseDate(firstSeen);
     if (!url || !date) continue;
     rows.push({
@@ -81,7 +82,7 @@ export function parseScanHistory(content) {
       portal: portal.trim(),
       title: title.trim(),
       company: company.trim(),
-      status: (status || 'added').trim(),
+      status: (status || SCAN_STATUS.ADDED).trim(),
       location: (location || '').trim(),
       // Trailing normalized-company key (col 12, 0-indexed 11). '' for older
       // rows that predate the column — companyKey() falls back to normalizing
@@ -125,7 +126,7 @@ export function detectReposts(rows, windowDays = DEFAULT_WINDOW_DAYS) {
     .filter(r =>
       r &&
       typeof r === 'object' &&
-      r.status === 'added' &&
+      r.status === SCAN_STATUS.ADDED &&
       typeof r.url === 'string' && r.url.trim() &&
       r.date instanceof Date &&
       !Number.isNaN(r.date.getTime()) &&

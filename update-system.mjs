@@ -154,6 +154,7 @@ const SYSTEM_PATHS = [
   'lib/file-lock.mjs',
   'lib/pipeline-inbox.mjs',
   'lib/portal-health.mjs',
+  'lib/scan-history-status.mjs',
   'lib/report-schema.mjs',
   'lib/score-summary.mjs',
   'lib/cv-plaintext.mjs',

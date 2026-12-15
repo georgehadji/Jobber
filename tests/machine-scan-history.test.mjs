@@ -6,7 +6,9 @@ import { pass, fail, ROOT } from './helpers.mjs';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { loadMachine, canonicalize, check } from '../lib/state-machine.mjs';
-import { shouldDedupScanHistoryRow } from '../scan.mjs';
+import { shouldDedupScanHistoryRow, formatScanHistoryRow, buildCooldownFilter, guardStatusFor } from '../scan.mjs';
+import { SCAN_STATUS, COOLDOWN_PREFIX } from '../lib/scan-history-status.mjs';
+import { detectReposts } from '../detect-reposts.mjs';
 import { classifyLiveness } from '../liveness-core.mjs';
 import { rejectPrivateOrInvalid } from '../liveness-browser.mjs';
 
@@ -33,7 +35,8 @@ const skippedTokens = text => [...new Set([...text.matchAll(/\bskipped_[a-z_]+\b
   const writers = ['scan.mjs', 'scan-interamt.mjs', 'modes/scan.md'];
   const all = new Set();
   for (const f of writers) {
-    const toks = skippedTokens(src(f));
+    // scan.mjs derives its skipped_* statuses from lib/scan-history-status.mjs, so add the constants it uses
+    const toks = [...new Set([...skippedTokens(src(f)), ...(f === 'scan.mjs' ? Object.values(SCAN_STATUS).filter(v => v.startsWith('skipped_')) : [])])].sort();
     eq(`control: ${f} was read and names at least one skipped_* status`, toks.length > 0, true);
     eq(`${f}: every skipped_* status it names is declared`, toks.filter(t => !stateOf(t)), []);
     toks.forEach(t => all.add(t));
@@ -45,11 +48,23 @@ const skippedTokens = text => [...new Set([...text.matchAll(/\bskipped_[a-z_]+\b
   const lits = [...src('scan-interamt.mjs').matchAll(/appendToScanHistory\([^,]+,\s*date,\s*'([^']+)'\)/g)].map(m => m[1]).sort();
   eq('scan-interamt.mjs passes exactly these literal statuses', lits, ['added', 'skipped_date', 'skipped_dup', 'skipped_location', 'skipped_title']);
   eq('...all declared', lits.filter(l => !stateOf(l)), []);
-  const s = src('scan.mjs');
-  eq('appendToScanHistory and formatScanHistoryRow default status to `added`', (s.match(/status = 'added'\)/g) || []).length >= 2, true);
-  eq('scan.mjs cooldown rows are built as cooldown:<company>:<date>', /reason: `cooldown:\$\{windowCompany\}:\$\{cooldownUntil\}`/.test(s), true);
-  const guard = /function guardStatusFor[^{]*{([^}]*)}/.exec(s)?.[1] ?? '';
-  eq('guardStatusFor returns skipped_blocked_host for blocked_host, else skipped_invalid_url', [...guard.matchAll(/return '(skipped_[a-z_]+)'/g)].map(m => m[1]), ['skipped_blocked_host', 'skipped_invalid_url']);
+  // Behavioural (AGENTS.md rule 4): scan.mjs no longer carries these as literals, so exercise the code.
+  const offer = { url: 'https://a.co/p', source: 'greenhouse', title: 'T', company: 'Acme' };
+  eq('formatScanHistoryRow defaults the status column to `added`; an explicit status is written verbatim (control)',
+    [formatScanHistoryRow(offer, '2026-01-01').split('\t')[5], formatScanHistoryRow(offer, '2026-01-01', 'skipped_expired').split('\t')[5]], ['added', 'skipped_expired']);
+  const cd = buildCooldownFilter({ Acme: { last_apply_date: '2026-01-01', same_role_days: 30, applied_to: ['T'] } }, '2026-01-10')({ company: 'Acme', title: 'T' });
+  eq('buildCooldownFilter reason is cooldown:<company>:<date>', cd.reason, 'cooldown:Acme:2026-01-31');
+  eq('control: the cooldown reason is parsed back to the cooldown state', stateOf(cd.reason), 'cooldown');
+  eq('SCAN_STATUS / COOLDOWN_PREFIX equal the registry ids (the literals they replaced)', [SCAN_STATUS.ADDED, SCAN_STATUS.EXPIRED, SCAN_STATUS.NO_APPLY_CONTROL, SCAN_STATUS.INVALID_URL, SCAN_STATUS.BLOCKED_HOST, COOLDOWN_PREFIX],
+    ['added', 'skipped_expired', 'skipped_no_apply_control', 'skipped_invalid_url', 'skipped_blocked_host', 'cooldown:']);
+  eq('guardStatusFor returns skipped_blocked_host for blocked_host, else skipped_invalid_url',
+    ['blocked_host', 'invalid_url', 'unsupported_protocol'].map(guardStatusFor), ['skipped_blocked_host', 'skipped_invalid_url', 'skipped_invalid_url']);
+  {
+    // detect-reposts: only `added` rows count; a row with a blank status reads as added (control: skipped_expired does not)
+    const row = (url, dateStr, status) => ({ url, date: new Date(dateStr + 'T00:00:00Z'), dateStr, title: 'Senior Site Reliability Engineer', company: 'Acme', status, portal: 'greenhouse', location: '' });
+    const n = st => detectReposts([row('https://a.co/1', '2026-01-01', st), row('https://a.co/2', '2026-02-01', st)], 90).length;
+    eq('detectReposts counts `added` rows and ignores skipped_expired rows (same input, opposite result)', [n('added'), n('skipped_expired')], [1, 0]);
+  }
 }
 
 // ── liveness vocabulary -> status mapping ────────────────────────────────

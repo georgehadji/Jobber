@@ -50,6 +50,7 @@ import { normalizeCompany } from './tracker-utils.mjs';
 import { normalizeCompanyName } from './lib/company-name.mjs';
 import { appendPending } from './lib/pipeline-inbox.mjs';
 import { withPortalHealthLock } from './portal-health-lock.mjs';
+import { SCAN_STATUS, COOLDOWN_PREFIX } from './lib/scan-history-status.mjs';
 import { computeConsecutiveFailures, computePortalSkipTargets, parsePortalHealthTsv } from './lib/portal-health.mjs';
 
 try {
@@ -778,7 +779,7 @@ export function buildCooldownFilter(windows, today) {
             return jobTitleLower.includes(roleLower);
           });
           if (matchesApplied) {
-            return { skip: true, reason: `cooldown:${windowCompany}:${cooldownUntil}`, cooldownUntil };
+            return { skip: true, reason: `${COOLDOWN_PREFIX}${windowCompany}:${cooldownUntil}`, cooldownUntil };
           }
         }
 
@@ -796,7 +797,7 @@ export function buildCooldownFilter(windows, today) {
           });
 
           if (matchesBucket) {
-            return { skip: true, reason: `cooldown:${windowCompany}:${cooldownUntil}`, cooldownUntil };
+            return { skip: true, reason: `${COOLDOWN_PREFIX}${windowCompany}:${cooldownUntil}`, cooldownUntil };
           }
         }
       }
@@ -897,8 +898,8 @@ async function searchForNewUrl(page, offer) {
 // ── Dedup ───────────────────────────────────────────────────────────
 
 const PERMANENT_SCAN_HISTORY_STATUSES = new Set([
-  'skipped_invalid_url',
-  'skipped_blocked_host',
+  SCAN_STATUS.INVALID_URL,
+  SCAN_STATUS.BLOCKED_HOST,
 ]);
 
 function daysBetweenIsoDates(start, end) {
@@ -909,14 +910,14 @@ function daysBetweenIsoDates(start, end) {
   return Math.floor((endDate - startDate) / (1000 * 60 * 60 * 24));
 }
 
-export function shouldDedupScanHistoryRow({ firstSeen, status = 'added' }, { recheckAfterDays = null, today = new Date().toISOString().slice(0, 10) } = {}) {
+export function shouldDedupScanHistoryRow({ firstSeen, status = SCAN_STATUS.ADDED }, { recheckAfterDays = null, today = new Date().toISOString().slice(0, 10) } = {}) {
   if (PERMANENT_SCAN_HISTORY_STATUSES.has(status)) return true;
-  if (status.startsWith('cooldown:')) {
+  if (status.startsWith(COOLDOWN_PREFIX)) {
     const parts = status.split(':');
     const cooldownUntil = parts[parts.length - 1];
     return today < cooldownUntil;
   }
-  if (status !== 'added') return true;
+  if (status !== SCAN_STATUS.ADDED) return true;
   if (recheckAfterDays == null) return true;
   const ageDays = daysBetweenIsoDates(firstSeen, today);
   if (ageDays == null) return true;
@@ -995,7 +996,7 @@ export function loadSeenUrls(policy = {}) {
   if (existsSync(SCAN_HISTORY_PATH)) {
     const lines = readFileSync(SCAN_HISTORY_PATH, 'utf-8').split('\n');
     for (const line of lines.slice(1)) { // skip header
-      const [url, firstSeen, , , , status = 'added'] = line.split('\t');
+      const [url, firstSeen, , , , status = SCAN_STATUS.ADDED] = line.split('\t');
       if (!url) continue;
       if (shouldDedupScanHistoryRow({ firstSeen, status }, policy)) seen.add(normalizeUrlForDedup(url));
       else recheckEligible++;
@@ -1337,9 +1338,9 @@ export function collectSeenCompanyRoles(sources = {}, policy = {}, canonicalize 
 
   // scan-history.tsv — url, first_seen, portal, title, company, status, location
   for (const line of scanHistoryText.split('\n').slice(1)) { // skip header
-    const [url, firstSeen, , title, company, status = 'added'] = line.split('\t');
+    const [url, firstSeen, , title, company, status = SCAN_STATUS.ADDED] = line.split('\t');
     if (!url) continue;
-    if (status !== 'added') continue;
+    if (status !== SCAN_STATUS.ADDED) continue;
     if (!shouldDedupScanHistoryRow({ firstSeen, status }, policy)) continue;
     add(company, title);
   }
@@ -1563,7 +1564,7 @@ function postedAtIsoDate(postedAt) {
   if (typeof postedAt !== 'number' || !Number.isFinite(postedAt) || postedAt <= 0) return '';
   return new Date(postedAt).toISOString().slice(0, 10);
 }
-export function formatScanHistoryRow(offer, date, status = 'added') {
+export function formatScanHistoryRow(offer, date, status = SCAN_STATUS.ADDED) {
   return [
     normalizeScanUrl(offer.url),
     date,
@@ -1654,7 +1655,7 @@ export async function appendToPipeline(offers) {
   await appendPending(PIPELINE_PATH, offers.map(formatPipelineOffer));
 }
 
-export function appendToScanHistory(offers, date, status = 'added') {
+export function appendToScanHistory(offers, date, status = SCAN_STATUS.ADDED) {
   // Ensure file + header exist. The header names every column the row writer
   // (formatScanHistoryRow) emits, in the same order: the original 7 positional
   // cols (url…location) plus the append-only trailing cols added since —
@@ -1924,10 +1925,10 @@ async function verifyOffers(offers, { headedFallback = false, throttleBaseMs = 0
 const GUARD_CODES = new Set(['invalid_url', 'unsupported_protocol', 'blocked_host']);
 
 // guardStatusFor maps a guard code to the canonical scan-history status string.
-function guardStatusFor(code) {
-  if (code === 'blocked_host') return 'skipped_blocked_host';
+export function guardStatusFor(code) {
+  if (code === 'blocked_host') return SCAN_STATUS.BLOCKED_HOST;
   // invalid_url and unsupported_protocol both surface as malformed input
-  return 'skipped_invalid_url';
+  return SCAN_STATUS.INVALID_URL;
 }
 
 async function main() {
@@ -2400,12 +2401,12 @@ async function main() {
     ...migratedOffers.map(o => ({ ...o, url: o.previousUrl })),
   ];
   if (!dryRun && expiredForHistory.length > 0) {
-    appendToScanHistory(expiredForHistory, date, 'skipped_expired');
+    appendToScanHistory(expiredForHistory, date, SCAN_STATUS.EXPIRED);
   }
   // Pages that loaded but had no Apply control: record so we don't re-verify
   // them next scan, but never let them reach pipeline.md.
   if (!dryRun && droppedOffers.length > 0) {
-    appendToScanHistory(droppedOffers, date, 'skipped_no_apply_control');
+    appendToScanHistory(droppedOffers, date, SCAN_STATUS.NO_APPLY_CONTROL);
   }
   // Guard-rejected URLs (invalid / unsupported protocol / blocked host) are
   // recorded with a precise status so subsequent scans dedup-skip them via
