@@ -52,11 +52,12 @@ if (tmp) {
     eq('control: list --all shows both boxes (`[x]` for resolved, `[X]` normalised to `[x]`)', cli('list', '--all').out,
       ' 1. [x] done one\n 2. [ ] open one\n 3. [x] done two\n 4. [ ] open two\n');
 
-    // Known hazard pinned (declared, not fixed): `resolve N` is positional on the PENDING view.
+    // Known hazard pinned: WITHOUT `--expect`, `resolve N` stays positional on the PENDING view (the guarded form is
+    // covered in tests/agent-inbox-expect.test.mjs).
     writeFileSync(file, '# Agent Inbox\n\n- [ ] A\n- [ ] B\n- [ ] C\n');
     cli('resolve', '1'); // resolves A; B is now pending #1
     cli('resolve', '1'); // a stale "1" from before now resolves B, not A
-    eq('known hazard pinned: the same `resolve 1` issued twice resolves two different items (A then B)', items().map(box), ['x', 'x', ' ']);
+    eq('known hazard pinned (no --expect): the same `resolve 1` issued twice resolves two different items (A then B)', items().map(box), ['x', 'x', ' ']);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
 

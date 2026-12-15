@@ -23,7 +23,12 @@
  * Usage:
  *   node agent-inbox.mjs add "evaluate https://acme.com/jobs/42"
  *   node agent-inbox.mjs list [--all]                 # pending only, or every item
- *   node agent-inbox.mjs resolve 1 [--result "scored 4.3 — report 012"]
+ *   node agent-inbox.mjs resolve 1 [--result "scored 4.3 — report 012"] [--expect "acme.com/jobs/42"]
+ *
+ * `resolve N` is positional on the pending view, so if another session adds or
+ * resolves an item between `list` and `resolve`, N points at a different item.
+ * `--expect "<text>"` guards that: the command refuses (exit 1, nothing written)
+ * unless item N's text contains <text> (case-insensitive, whitespace-normalised).
  */
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync } from 'fs';
@@ -49,7 +54,7 @@ const ITEM_RE = new RegExp(`^- \\[([${boxMark(PENDING_BOX)}${RESOLVED_MARK}${RES
 if (process.argv.includes('--capabilities')) {
   console.log(JSON.stringify({
     script: 'agent-inbox.mjs', version: 1,
-    flags: ['list', 'resolve', '--all', '--result', '--help'],
+    flags: ['list', 'resolve', '--all', '--result', '--expect', '--help'],
     description: 'Append-only agent request queue',
   }));
   process.exit(0);
@@ -155,15 +160,23 @@ function list() {
   });
 }
 
+const norm = (s) => String(s ?? '').replace(/\s+/g, ' ').trim().toLowerCase();
+
 function resolve() {
   const n = Number(process.argv[3]);
   if (!Number.isInteger(n) || n < 1) fail('resolve needs a 1-based item number (see `list`)');
   const result = oneLine(opt('result'));
+  const hasExpect = process.argv.includes('--expect');
+  const expect = norm(opt('expect'));
+  if (hasExpect && !expect) fail('--expect needs the text item N should contain, e.g. --expect "acme.com/jobs/42"');
   const out = existsSync(PATH) ? locked(() => {
     // Number against the pending view, so `list` then `resolve N` line up.
     const pending = parseItems().filter((it) => !it.done);
     const target = pending[n - 1];
     if (!target) return { err: `no pending item #${n} (${pending.length} pending)` };
+    if (hasExpect && !norm(target.text).includes(expect)) {
+      return { err: `refusing to resolve #${n}: it is "${target.text}", which does not contain "${opt('expect')}". The inbox changed since you listed it — re-run \`node agent-inbox.mjs list\` and use the current number.` };
+    }
     const lines = readFileSync(PATH, 'utf8').split('\n');
     let updated = lines[target.line].replace(PENDING_BOX, RESOLVED_BOX);
     if (result && !/→ result:/.test(updated)) updated += ` → result: ${result}`;
@@ -189,6 +202,6 @@ else {
     'Usage:\n' +
     '  node agent-inbox.mjs add "evaluate https://acme.com/jobs/42"\n' +
     '  node agent-inbox.mjs list [--all]\n' +
-    '  node agent-inbox.mjs resolve <n> [--result "..."]\n',
+    '  node agent-inbox.mjs resolve <n> [--result "..."] [--expect "<text item n must contain>"]\n',
   );
 }
