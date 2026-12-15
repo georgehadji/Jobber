@@ -2,6 +2,20 @@
  * reply-matcher.mjs — deterministic matcher that maps email reply candidates to application tracker entries.
  */
 
+import { loadMachine, APPLICATION_STATUS } from './lib/state-machine.mjs';
+import { stateLabel } from './lib/machine-vocab.mjs';
+
+// Classification `type` strings are the reply-candidate machine's labels; the suggested tracker
+// statuses are application-status labels (Phase 4.5). 'none' and 'Needs Review' are sentinels that are
+// not tracker statuses (reply-candidate.yml documents both) and so stay plain constants here.
+const REPLY_MACHINE = loadMachine('reply-candidate');
+const TRACKER_MACHINE = loadMachine(APPLICATION_STATUS);
+const TYPE = Object.fromEntries(['noise', 'rejected', 'offer', 'auto-confirmation', 'need-action', 'interview', 'responded', 'unknown']
+  .map(id => [id, stateLabel(REPLY_MACHINE, id)]));
+const STATUS = Object.fromEntries(['rejected', 'offer', 'interview', 'responded'].map(id => [id, stateLabel(TRACKER_MACHINE, id)]));
+export const NO_TRACKER_UPDATE = 'none';
+export const NEEDS_REVIEW = 'Needs Review';
+
 export function extractDomain(emailStr) {
   if (!emailStr) return null;
   const match = emailStr.match(/@([\w.-]+)/);
@@ -339,9 +353,9 @@ export function classifyReply(cand) {
   const isNoise = check(noiseKeywords);
   if (isNoise) {
     return {
-      type: 'Noise',
+      type: TYPE.noise,
       evidence: Array.from(new Set(evidence)),
-      suggestedTrackerUpdate: 'none'
+      suggestedTrackerUpdate: NO_TRACKER_UPDATE
     };
   }
 
@@ -355,9 +369,9 @@ export function classifyReply(cand) {
   if (isRejected) {
     if (signal === 'rejection' && !evidence.includes('rejection')) evidence.push('rejection');
     return {
-      type: 'Rejected',
+      type: TYPE.rejected,
       evidence: Array.from(new Set(evidence)),
-      suggestedTrackerUpdate: 'Rejected'
+      suggestedTrackerUpdate: STATUS.rejected
     };
   }
 
@@ -366,18 +380,18 @@ export function classifyReply(cand) {
   if (isOffer) {
     if (signal === 'offer' && !evidence.includes('offer')) evidence.push('offer');
     return {
-      type: 'Offer',
+      type: TYPE.offer,
       evidence: Array.from(new Set(evidence)),
-      suggestedTrackerUpdate: 'Offer'
+      suggestedTrackerUpdate: STATUS.offer
     };
   }
 
   const isAuto = check(autoKeywords);
   if (isAuto) {
     return {
-      type: 'Auto-confirmation',
+      type: TYPE['auto-confirmation'],
       evidence: Array.from(new Set(evidence)),
-      suggestedTrackerUpdate: 'none'
+      suggestedTrackerUpdate: NO_TRACKER_UPDATE
     };
   }
 
@@ -387,9 +401,9 @@ export function classifyReply(cand) {
                                  textLower.includes('choose a time') || textLower.includes('select a time') || textLower.includes('appointment') ||
                                  text.includes('预约') || text.includes('选择时间') || text.includes('选择面试') || text.includes('安排时间');
     return {
-      type: 'Need Action',
+      type: TYPE['need-action'],
       evidence: Array.from(new Set(evidence)),
-      suggestedTrackerUpdate: hasSchedulingWording ? 'Interview' : 'Responded'
+      suggestedTrackerUpdate: hasSchedulingWording ? STATUS.interview : STATUS.responded
     };
   }
 
@@ -398,9 +412,9 @@ export function classifyReply(cand) {
   if (isInterview) {
     if (signal === 'interview_invite' && !evidence.includes('interview_invite')) evidence.push('interview_invite');
     return {
-      type: 'Interview',
+      type: TYPE.interview,
       evidence: Array.from(new Set(evidence)),
-      suggestedTrackerUpdate: 'Interview'
+      suggestedTrackerUpdate: STATUS.interview
     };
   }
 
@@ -409,9 +423,9 @@ export function classifyReply(cand) {
   if (isResponded) {
     if (signal === 'update' && !evidence.includes('update')) evidence.push('update');
     return {
-      type: 'Responded',
+      type: TYPE.responded,
       evidence: Array.from(new Set(evidence)),
-      suggestedTrackerUpdate: 'Responded'
+      suggestedTrackerUpdate: STATUS.responded
     };
   }
 
@@ -422,16 +436,16 @@ export function classifyReply(cand) {
   const isRecruiting = recruitingTerms.some(term => textLower.includes(term.toLowerCase()));
   if (isRecruiting) {
     return {
-      type: 'Unknown',
+      type: TYPE.unknown,
       evidence: [],
-      suggestedTrackerUpdate: 'Needs Review'
+      suggestedTrackerUpdate: NEEDS_REVIEW
     };
   }
 
   return {
-    type: 'Unknown',
+    type: TYPE.unknown,
     evidence: [],
-    suggestedTrackerUpdate: 'Needs Review'
+    suggestedTrackerUpdate: NEEDS_REVIEW
   };
 }
 
