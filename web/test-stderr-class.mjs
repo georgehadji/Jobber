@@ -24,6 +24,32 @@ test("real failures a CLI may print while exiting 0 are fatal", () => {
     "Rate limit exceeded",
     "permission denied while opening ~/.config/cli",
     "fatal: could not start session",
+    // auth wordings outside the first narrow list (review finding)
+    "Login failed: session expired",
+    "OAuth token revoked",
+    "Please sign in again",
+    "Your subscription is inactive",
+    "429 Too Many Requests",
+  ], "fatal");
+});
+
+test("informational lines that only mention quota, rate limits or non-fatal errors are NOT fatal", () => {
+  expectEach([
+    "non-fatal error: cache miss, continuing",
+    "Quota usage: 12% of monthly plan",
+    "Rate limit: 4999 requests remaining",
+  ], "warning");
+  expectEach(["Request took 429ms"], null);
+  // control: the same topics with failure wording are fatal
+  expectEach(["fatal error: cache corrupted", "Quota exceeded for this month", "Rate limit exceeded"], "fatal");
+});
+
+test("a line that says the CLI has STOPPED retrying stays fatal", () => {
+  expectEach([
+    "Rate limit exceeded after 3 retries, giving up",
+    "Authentication failed — not retrying",
+    "429 Too Many Requests: retries exhausted",
+    "Quota exceeded; will not retry",
   ], "fatal");
 });
 
@@ -62,6 +88,25 @@ test("the splitter emits whole lines across chunks and flushes the tail", () => 
   assert.deepEqual(out, ["first line", "second line", "third"]);
   s.flush(); // idempotent: nothing left
   assert.deepEqual(out, ["first line", "second line", "third"]);
+});
+
+test("the splitter treats \\r and \\r\\n as line ends, so spinner redraws never merge", () => {
+  const out = [];
+  const s = makeLineSplitter((l) => out.push(l));
+  s.push("\rRetrying request...\rInvalid API key\n");
+  assert.deepEqual(out, ["", "Retrying request...", "Invalid API key"]);
+  // a "\r" at the end of a chunk may be half of "\r\n": no empty line in between
+  const out2 = [];
+  const s2 = makeLineSplitter((l) => out2.push(l));
+  s2.push("first\r");
+  s2.push("\nsecond\r\n");
+  assert.deepEqual(out2, ["first", "second"]);
+  s2.push("tail\r");
+  s2.flush();
+  assert.deepEqual(out2, ["first", "second", "tail"]);
+  // and so the auth failure is classified on its own, not masked by the retry redraw
+  assert.equal(classifyStderrLine(out[2]), "fatal");
+  assert.equal(classifyStderrLine("\rRetrying request...\rInvalid API key"), "warning", "control: merged, the retry wording masks it");
 });
 
 test("the splitter emits an overlong partial line early instead of buffering forever", () => {
