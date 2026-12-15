@@ -389,10 +389,16 @@ if (!change.allowed) {
   const g = change.gate;
   const srcId = canonicalize(machine, g.from)?.id;
   const decorated = g.fromVia === 'stripped' ? ` (Status cell "${oldStatus}" read as ${g.from}.)` : '';
+  // A terminal exit gets one plain sentence naming the legal moves; the gate's own message
+  // (kept in `reason` below) restates the transition and the override, which this line already says.
+  const others = (g.legal ?? []).filter(l => l !== g.from);
+  const why = g.kind === 'terminal-exit'
+    ? `${g.from} is a terminal state, so the only legal move is to keep it as ${g.from}${others.length ? ` or move it to ${others.join(' · ')}` : ''}.`
+    : g.message;
   failWith(
     EXIT_USAGE,
     'illegal-transition',
-    `Illegal status transition: ${oldStatus} → ${newStatus}. ${g.message}${decorated} Re-run with --force to override.`,
+    `Illegal status transition: ${oldStatus} → ${newStatus}. ${why}${decorated} Re-run with --force to override.`,
     {
       from: oldStatus, to: newStatus, terminal: g.kind === 'terminal-exit',
       legal: srcId ? [...(machine.transitions[srcId] ?? []), srcId] : [],
