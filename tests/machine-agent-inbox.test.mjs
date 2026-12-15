@@ -46,12 +46,28 @@ if (tmp) {
     writeFileSync(file, `${readFileSync(file, 'utf-8')}- [?] mystery\n`);
     eq('control: `[?]` is not parsed as an item and is not a machine state', [cli('list', '--all').out.includes('mystery'), canonicalize(machine, '[?]')], [false, null]);
 
+    // list output: exact bytes of the numbered view (pending box vs resolved box), with the opposite case as control
+    writeFileSync(file, '# Agent Inbox\n\n- [x] done one\n- [ ] open one\n- [X] done two\n- [ ] open two\n');
+    eq('list shows pending only, numbered, with the `[ ]` box', cli('list').out, ' 1. [ ] open one\n 2. [ ] open two\n');
+    eq('control: list --all shows both boxes (`[x]` for resolved, `[X]` normalised to `[x]`)', cli('list', '--all').out,
+      ' 1. [x] done one\n 2. [ ] open one\n 3. [x] done two\n 4. [ ] open two\n');
+
     // Known hazard pinned (declared, not fixed): `resolve N` is positional on the PENDING view.
     writeFileSync(file, '# Agent Inbox\n\n- [ ] A\n- [ ] B\n- [ ] C\n');
     cli('resolve', '1'); // resolves A; B is now pending #1
     cli('resolve', '1'); // a stale "1" from before now resolves B, not A
     eq('known hazard pinned: the same `resolve 1` issued twice resolves two different items (A then B)', items().map(box), ['x', 'x', ' ']);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
+}
+
+// the script derives its checkbox markers from the machine: no `[ ]`/`[x]` literal in executable code
+// (the protocol prose in HEADER and the doc comment legitimately mention them, so only code-shaped uses are scanned)
+{
+  const src = readFileSync(join(ROOT, 'agent-inbox.mjs'), 'utf-8');
+  const uses = text => [...text.matchAll(/(?:replace\(\s*|\?\s*)'(\[[ xX]\]|[ xX])'|`\s*-\s*\[[ xX]\]|\/\^- \\\[/g)].map(m => m[0]);
+  eq('agent-inbox.mjs: no hard-coded checkbox literal in a replace/ternary/template/regex (derived from the registry)', uses(src), []);
+  eq('control: the same scan flags a re-introduced literal', uses(`${src}\nx.replace('[ ]', '[x]'); \`- [ ] \${a}\``).length >= 2, true);
+  eq('agent-inbox.mjs reads its markers through the agent-inbox machine', /loadMachine\('agent-inbox'\)/.test(src) && /stateAlias\(/.test(src), true);
 }
 
 // ── check() kinds ──
