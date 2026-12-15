@@ -24,6 +24,7 @@ import { parsePdfIndex } from './find.mjs';
 import { LEGACY_COLMAP, detectColumns, resolveScoreStatus, normalizeVia, SEPARATOR_ROW_RE } from './tracker-parse.mjs';
 import { loadMachine, canonicalize, APPLICATION_STATUS } from './lib/state-machine.mjs';
 import { stateAlias } from './lib/machine-vocab.mjs';
+import { pdfCellUpgradable, pdfCellKnown } from './lib/pdf-flag.mjs';
 import { extraStatusId } from './lib/status-extra-aliases.mjs';
 import { resolveTrackerPath, trackerLockDirFor, acquireTrackerLock, writeFileAtomic, appendStatusLog, normalizeCompany, cell, gcStaleSentinels } from './tracker-utils.mjs';
 
@@ -164,9 +165,8 @@ try {
 
 // Canonical states and aliases come from the state registry (templates/states.yml).
 const STATUS_MACHINE = loadMachine(APPLICATION_STATUS);
-// PDF cell glyphs, from the pdf-flag machine (Phase 4.5). merge-tracker upgrades ONLY a missing cell (known asymmetry vs sync-pdf-flags).
+// PDF cell glyphs, from the pdf-flag machine (Phase 4.5). Upgrade eligibility is the shared pdfCellUpgradable rule.
 const PDF_FLAG_MACHINE = loadMachine('pdf-flag');
-const PDF_MISSING = stateAlias(PDF_FLAG_MACHINE, 'missing');
 const PDF_GENERATED = stateAlias(PDF_FLAG_MACHINE, 'generated');
 
 /**
@@ -294,7 +294,11 @@ function syncPdfFlags(existingApps, appLines, pdfIndex) {
 
   for (const app of existingApps) {
     const reportNum = extractReportNum(app.report);
-    if (!reportNum || !pdfIndex.has(String(reportNum)) || app.pdf !== PDF_MISSING) continue;
+    if (!reportNum || !pdfIndex.has(String(reportNum))) continue;
+    if (!pdfCellUpgradable(app.pdf)) {
+      if (!pdfCellKnown(app.pdf)) console.log(`⚠️  PDF sync: #${app.num} ${app.company} — unrecognised PDF cell "${app.pdf}" left untouched (report ${reportNum} has a generated PDF)`);
+      continue;
+    }
 
     const lineIdx = appLines.indexOf(app.raw);
     if (lineIdx < 0) continue;

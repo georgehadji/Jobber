@@ -6,10 +6,14 @@
 # "Posting Legitimacy"). Aliases cover, per state:
 #   - snake_case used by `risk_summary.legitimacy` (batch/batch-prompt.md)
 #   - translated labels in modes/{tr,ua,zh,zh-TW,ar}/_shared.md and their evaluation modes
+# Web badge tone (M32): the `groups:` at the end of this file map each tier to the tone the web renders
+# (good / warn / bad / muted). gen-web-states.mjs compiles that table (label + aliases + tone) into
+# web/src/lib/core/state-model.ts; web/src/lib/format.ts legitimacyTone() strips the rendered-row
+# decoration (`✅ ` prefix, ` — reason` suffix), matches the remainder exactly against ids/labels/aliases,
+# and only then falls back to its legacy substring rules (also Spanish confian/precau/sospech, plus
+# scam/fake) for spellings no alias covers.
 # Not expressible by exact-match aliases (see tests/legitimacy-interview-machines.test.mjs):
 #   - rendered rows `✅ High Confidence` / `⚠️ {tier} — {reason}` (prefix + suffix around a tier)
-#   - web/src/lib/format.ts legitimacyTone(), which matches SUBSTRINGS (also Spanish
-#     confian/precau/sospech, plus scam/fake) rather than exact labels
 #   - JSON null (batch-prompt failure record) and the empty string (lib/score-summary.mjs
 #     parse() when LEGITIMACY: is absent). Both are "no tier", not a spelling.
 # Transitions: a tier is re-derived per evaluation, so any tier -> any tier is a
@@ -77,3 +81,10 @@ policy:
   unknown_input: flag
   exit_terminal: force
 writers: [openrouter-runner.mjs, eval-runner.mjs, gemini-eval.mjs, ollama-eval.mjs, openai-eval.mjs, batch/batch-prompt.md]
+
+# Web badge tone per tier (disjoint, covers every state). Read by gen-web-states.mjs -> legitimacyTone().
+groups:
+  good: [high-confidence]
+  warn: [proceed-with-caution]
+  bad: [suspicious]
+  muted: [unconfirmed]

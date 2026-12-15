@@ -345,6 +345,22 @@ Each item needs a test that fails before the fix and passes after it (control ca
 | 5.3 | After one release of warn mode with the warnings reviewed, flip the Phase 3.4 guards to enforce (if the owner agrees) | Sonnet |
 | 5.4 | Consolidate locks onto `lib/file-lock.mjs` (`followup-seed`, `agent-inbox`, `plugins.lock`); bash keeps its own lock but adopts the same stale-recovery rules | Sonnet |
 
+
+### Phase 6 — Close-out: audit §9 and finish the open findings
+
+Added 2026-12-15, after Phases 0–5 were merged. It audits each §9 item against `main`, then closes the findings the progress log still listed as open. Each fix needs a test that fails before it and passes after it, with a control.
+
+| # | Task | Model |
+|---|---|---|
+| 6.1 | Audit §9 against `main` with file:line evidence; record a disposition (declared · fixed elsewhere · out of registry scope) for every §2 row; mark the decided rows of §6 | Opus (main session) |
+| 6.2 | Declare `pipeline-inbox` (M7, the only persisted multi-writer machine still undeclared); `lib/pipeline-inbox.mjs` takes its markers from it | Sonnet |
+| 6.3 | One PDF-cell upgrade rule for `merge-tracker` and `sync-pdf-flags` (M17), derived from `pdf-flag.yml` | Sonnet |
+| 6.4 | Web legitimacy badge tone from `legitimacy-tier.yml` (M32), so translated tier labels get a tone | Sonnet |
+| 6.5 | `agent-inbox resolve N --expect "<text>"` closes the positional hazard (M16) | Sonnet |
+| 6.6 | `dedup-tracker` rank from the registry: the last non-test hard-coded state list | Sonnet |
+| 6.7 | Opt-in self-heal for a false `skipped_expired` (M13) | Sonnet |
+| 6.8 | `set-status` terminal refusal: one plain sentence naming the legal move | Opus (main session) |
+
 ---
 
 ### Progress log (2026-11-11)
@@ -488,17 +504,43 @@ Named behaviour change from 4.1: web `canonStatus` now trims whitespace and stri
 
 Gates on the Phase 0 + 2 integration branch: `web` `npm test` 93/93, `tsc --noEmit` clean, `test-all --quick` **5474 passed / 2 failed** (the same two pre-existing failures as `main`, +8 net passes from new tests). `go test` not run (Go not installed).
 
+**Phase 6 (close-out), done (2026-12-15).** Seven commits on one branch. Gate: `test-all --quick` **6430 passed / 2 failed** (the two sandbox-only failures: DNS for the SSRF check, 69 stale mode translations); `web` `npm test` 143/143, `tsc --noEmit` clean; `go test ./...` passes; `validate-state-machines` OK with **18** allowlisted state lists (all test data) and 0 allowlisted writers.
+
+| # | What changed | Named behaviour change |
+|---|---|---|
+| 6.2 | `templates/machines/pipeline-inbox.yml` (pending `[ ]`, processed `[x]`, error `[!]`; processed and error are terminal, a re-queue is a hand edit). Writers: `lib/pipeline-inbox.mjs`, `scan.mjs`, `scan-ats-full.mjs`, `openrouter-runner.mjs`, `reconcile-pipeline.mjs`, `plugins.mjs`, `doctor.mjs`. The lib builds its row regex and rewrites from the machine's markers | none |
+| 6.3 | `lib/pdf-flag.mjs` `pdfCellUpgradable`: a cell is upgraded only if it resolves to a state with a declared move to `generated`; an empty cell counts as `missing` (what `tracker.mjs` writes for it) | `merge-tracker` now also upgrades `—`, `-` and an empty cell. `sync-pdf-flags` no longer overwrites a cell it does not recognise (e.g. a PDF path): it prints one warning line, and `--json` gains `flagged` |
+| 6.4 | `legitimacy-tier.yml` gains tone groups (`good`, `warn`, `bad`, `muted`); `gen-web-states` emits `LEGITIMACY_TIERS`; `legitimacyTone` strips the rendered emoji prefix and `— reason` suffix, matches exactly, and keeps the old substring rules only as a fallback | Turkish, Ukrainian, Chinese and Arabic tier labels now render good/warn/bad instead of muted. Additive: nothing that had a tone loses it |
+| 6.5 | `agent-inbox resolve N --expect "<text>"` refuses (exit 1, file unchanged) when item N no longer contains the text, and names the item it found; `modes/agent-inbox.md` tells agents to always pass it | none without `--expect` |
+| 6.6 | Optional per-state `rank:` in `templates/states.yml` (validated: integer ≥ 0, all states or none) with `stateRank()`; `dedup-tracker` resolves spellings the way `merge-tracker` does. Allowlist entry removed. Equivalence dump over 2635 inputs: every old key keeps its rank | `aplicada`, `enviada`, `sent` now rank as Applied and `condicional`, `hold`, `evaluar`, `verificar` as Evaluated (they ranked 0, so an Applied row spelled that way could lose to a duplicate); `constructor` / `__proto__` no longer resolve to an object-prototype member |
+| 6.7 | New key `scan_history.recheck_expired_after_days`: a `skipped_expired` row lapses once its `first_seen` date (the day `--verify` judged it, since a re-verify appends a fresh row) is that old. Documented in `templates/portals.example.yml` and `docs/SCRIPTS.md` | none unless the key is set. `recheck_after_days` still never touches expired rows; `skipped_no_apply_control` and the rest stay permanent. URLs moved by `--rediscover-404` keep their old `added` row, so they stay deduped (correct for a moved URL) |
+| 6.8 | Terminal refusal reads e.g. `Illegal status transition: Rejected → Applied. Rejected is a terminal state, so the only legal move is to keep it as Rejected. Re-run with --force to override.` The gate's full sentence stays in the JSON `reason` | wording only; the TUI's first-sentence flash is unchanged |
+
+**6.1 audit of §9 (on `main` at 053526d plus this phase):**
+
+1. *Every machine in §2 is declared* — **met for the registry's scope, which this phase narrows explicitly.** 14 machines are declared. The registry is for lifecycles that are persisted and shared by more than one writer or reader. Disposition of every other §2 row:
+   - Declared: M1 (`states.yml`), M6, M7, M12, M13, M15, M16, M17, M21 (apply-gate, triage-verdict, red-flag-level), M32, M34, M35.
+   - Fixed in code, not a registry machine: M2 and M4 (Phase 2.1/2.2), M3 (4.2), M5 (3.5), M8 and M29 (3.7, D9), M10 (2.5), M11 (2.3), M14 and M22 (5.4), M30 (Notion), M31 (4.4), M36 (D11).
+   - Out of registry scope (in-memory, per-call or third-party flows, no persisted shared state): M9, M18, M19, M20, M23–M28, M33, M38, M39, M40. Several still carry the bugs §2 lists — M18 (doctor errors hide the banner), M20, M27 (corrupt cursor re-ingests every lead), M28 (a 4xx while polling leaves the Apify run billing), M33, M37, M38, M40 — and should be fixed as ordinary bugs, not as state-machine work.
+2. *No canonical list hard-coded outside the registry* — **met.** The 18 remaining allowlist entries are all test data.
+3. *Every persisted state has exactly the writers its `writers:` lists* — **met** (rule 2 allowlist empty, `pipeline-inbox` included).
+4. *No UI reports success it didn't get; every refusal names the legal moves* — **met** (Phase 2.1/2.2, 4.2, TUI force-confirm, 6.8).
+5. *`machines.mjs describe` and generated `docs/STATE-MACHINES.md`* — **met.**
+6. *Suites green; D1–D7 recorded* — suites green. D1, D3, D5 and D7 are now marked decided in §6. **D4 is only partly as recommended:** `set-status` rejects an unknown target and `normalize-statuses` flags and keeps, but `merge-tracker` still writes a NEW row whose status it cannot resolve as `Evaluated`, with a warning (`merge-tracker.mjs` `validateStatus`). It never touches existing rows, which keep their status on a duplicate. Recorded as an owner decision, not changed.
+
+Process lesson: the brief told parallel agents to prove a test fails by stashing their change, and `git stash` is one stack shared by every worktree of a repository, so one agent popped another's work. Nothing was lost (recovered and checked file-for-file), but parallel agents must use copy-and-restore (`git show HEAD:<file> > <file>`), never the stash.
+
 ## 6. Decisions the owner must make (the plan will not guess)
 
 | # | Question | Options | Recommendation and why |
 |---|---|---|---|
-| **D1** | Should backward moves between live states (e.g. Interview → Applied) stay free? | (a) Free, logged as a correction (today) · (b) Allowed only with `--correction`, refused otherwise | **(a) for the CLI, plus a confirm in the UIs.** Fixing a mistaken status is common, and blocking it pushes people to hand-edit the table, which is worse for data integrity. The UI confirm is enough of a speed bump |
+| **D1** | Should backward moves between live states (e.g. Interview → Applied) stay free? | (a) Free, logged as a correction (today) · (b) Allowed only with `--correction`, refused otherwise | **(a) for the CLI, plus a confirm in the UIs.** Fixing a mistaken status is common, and blocking it pushes people to hand-edit the table, which is worse for data integrity. The UI confirm is enough of a speed bump | **DECIDED: (a), plus a confirm in the web and TUI (see log 5.3 and TUI force-confirm).**
 | **D2** | `monitor` means `skip` (YAML) or `evaluated` (Go)? Should `condicional`, `hold`, `evaluar`, `verificar`, `geo blocker` become official aliases, and of which state? | per alias | The corpus from 0.4 will show how often each appears in real trackers. Choose **only after seeing it**. Until then each call site keeps today's behaviour | **DECIDED (monitor): skip everywhere (see log).**
-| **D3** | How should the Go TUI write statuses? | (a) Shell out to `set-status.mjs` · (b) Port the gate and log append to Go | **(a):** one gate, one log format, identical error text, no drift. The cost is a ~50 ms process start per write, which is unnoticeable in a TUI |
-| **D4** | What happens to an unknown status string on write? | reject · flag and keep · map to Evaluated with a note | **reject on interactive writes, flag-and-keep on bulk tools (merge, normalize).** Never silently map: silent mapping is how real statuses get lost |
-| **D5** | Should the TUI get `Offer` and `Hired` tabs? | yes · no | **Yes**, for parity with the web app; it's cheap |
+| **D3** | How should the Go TUI write statuses? | (a) Shell out to `set-status.mjs` · (b) Port the gate and log append to Go | **(a):** one gate, one log format, identical error text, no drift. The cost is a ~50 ms process start per write, which is unnoticeable in a TUI | **DECIDED: (a) (see log 4.2).**
+| **D4** | What happens to an unknown status string on write? | reject · flag and keep · map to Evaluated with a note | **reject on interactive writes, flag-and-keep on bulk tools (merge, normalize).** Never silently map: silent mapping is how real statuses get lost | **PARTLY: interactive reject and bulk normalize flag-and-keep are in; `merge-tracker` still maps an unresolvable NEW row to Evaluated with a warning — owner to confirm or overrule (see Phase 6 log).**
+| **D5** | Should the TUI get `Offer` and `Hired` tabs? | yes · no | **Yes**, for parity with the web app; it's cheap | **DECIDED: yes (see log 4.2).**
 | **D6** | One interview-round vocabulary? | the debrief/practice set · the interview-prep set · a merged set | **Merged set with aliases** (e.g. `recruiter-screen` ≈ `screen`), so existing prep files remain valid | **DECIDED: merged set with aliases (see log).**
-| **D7** | Should old warn-mode guards become enforcing (Phase 5.3)? | after one release · never · per guard | **Per guard, after reviewing the warning log** |
+| **D7** | Should old warn-mode guards become enforcing (Phase 5.3)? | after one release · never · per guard | **Per guard, after reviewing the warning log** | **DECIDED: per guard; both flipped to enforce at the owner's instruction (see log 5.3).**
 | **D8** | Go is not installed on the dev machine used so far, so `go test ./...` and the real `NormalizeStatus` output cannot be run. How do we close that? | install Go · run the Go gate in CI/another machine · skip Go phases | **Install Go** before Phase 1.1/4.2. The alias corpus's Go column is a hand port, not real output |
 | **D9** | Bundled plugins whose files changed without a version bump are re-pinned and loaded silently (`_engine.mjs:579`). Keep that trust assumption? | keep · warn · require consent | **Warn at least**; consent is stricter than the "reviewed-by-construction" comment justifies |
 
@@ -530,7 +572,7 @@ Gates on the Phase 0 + 2 integration branch: `web` `npm test` 93/93, `tsc --noEm
 
 ## 9. Definition of done
 
-- Every machine in §2 is declared in `templates/states.yml` or `templates/machines/`.
+- Every machine in §2 is declared in `templates/states.yml` or `templates/machines/`. *(Phase 6: scoped to persisted lifecycles with more than one writer or reader; every other §2 row has a recorded disposition in the Phase 6 log.)*
 - No canonical list is hard-coded outside the registry or generated files, and the ratchet enforces this.
 - Every persisted state has exactly the writers its `writers:` lists.
 - No UI reports success it didn't get, and every refusal names the legal moves.

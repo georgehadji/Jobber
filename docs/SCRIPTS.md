@@ -532,6 +532,8 @@ Zero-token portal scanner. Runs configured local parsers for SSR/static career p
 
 `scan_history.recheck_after_days` in `portals.yml` lets old `added` URLs become eligible for recheck after the configured number of days. If absent, scan-history dedup keeps the historical behavior and dedups forever. Permanent invalid statuses such as blocked host and malformed URL remain permanent.
 
+`scan_history.recheck_expired_after_days` is a separate opt-in for `skipped_expired` rows: once such a row's `first_seen` date (the day it was judged expired) is at least that many days old, the URL is no longer deduped and can be surfaced again, so a false expired verdict self-heals. `recheck_after_days` never affects `skipped_expired`; `skipped_no_apply_control` and other statuses stay permanent. Invalid values are ignored (treated as absent). If absent, behaviour is unchanged.
+
 For custom SSR pages, configure a tracked company with `scan_method: local_parser` and a `parser` block. The parser can be written in JavaScript, Python, or any language available as a local executable. Company-specific parsers usually already know their source URL and only need to print JSON jobs to stdout:
 
 ```yaml

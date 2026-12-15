@@ -28,8 +28,14 @@
 # Permanent invalid statuses such as blocked host or malformed URL still remain
 # deduped forever.
 #
+# Optional, separate opt-in: recheck_expired_after_days lets a URL recorded as
+# skipped_expired become eligible again after N days (counted from the date it was
+# judged expired), so a false "expired" verdict can self-heal. Unset = such URLs
+# stay deduped forever. It does not affect skipped_no_apply_control or other statuses.
+#
 # scan_history:
 #   recheck_after_days: 30
+#   recheck_expired_after_days: 60
 
 # -- Interamt.de searches (optional, German public sector) --
 # Read by scan-interamt.mjs (`npm run scan:interamt`), a separate Playwright

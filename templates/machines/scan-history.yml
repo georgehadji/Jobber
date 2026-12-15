@@ -18,10 +18,12 @@
 #   guard codes blocked_host -> skipped_blocked_host; invalid_url|unsupported_protocol -> skipped_invalid_url
 #   --rediscover-404 migrated offers: the OLD url is written skipped_expired, the new one added.
 #
-# KNOWN PROBLEM (pinned by the parity test, NOT fixed here): a FALSE `skipped_expired` is permanent.
+# KNOWN PROBLEM (mitigated opt-in, see below): a FALSE `skipped_expired` is permanent by default.
 # shouldDedupScanHistoryRow returns true for every status except `added` BEFORE it consults
 # scan_history.recheck_after_days, so recheck_after_days only ever re-opens `added` rows; an expired
 # (or no_apply_control, or any other skipped_*) URL is deduped forever, even with the recheck set.
+# MITIGATION: scan_history.recheck_expired_after_days (opt-in, default absent = unchanged) lets ONLY
+# skipped_expired rows lapse after N days from their first_seen date; no_apply_control and the rest stay permanent.
 # (STATE-MACHINES-PLAN M13 says "unless recheckAfterDays is set"; the code does not do that.)
 # PERMANENT_SCAN_HISTORY_STATUSES in scan.mjs (invalid_url, blocked_host) is therefore redundant with
 # the `status !== 'added'` rule. Only `cooldown:` rows lapse, by their own date.
@@ -36,7 +38,7 @@ states:
   - id: skipped_expired
     label: skipped_expired
     terminal: true
-    description: --verify (or the scan agent) judged the posting dead, or its URL was migrated by --rediscover-404. Deduped permanently, even with recheck_after_days set. A false positive here never self-heals
+    description: --verify (or the scan agent) judged the posting dead, or its URL was migrated by --rediscover-404. Deduped permanently, even with recheck_after_days set, UNLESS scan_history.recheck_expired_after_days is set (opt-in), in which case the row lapses once its first_seen date is that many days old, so a false positive can self-heal
   - id: skipped_no_apply_control
     label: skipped_no_apply_control
     terminal: true
