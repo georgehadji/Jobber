@@ -159,13 +159,13 @@ async function cmdModels() {
 // ---------------------------------------------------------------------------
 // File helpers
 // ---------------------------------------------------------------------------
-function readFile(relPath) {
-  try { return fs.readFileSync(path.join(__dirname, relPath), 'utf-8'); }
+function readFile(relPath, root = __dirname) {
+  try { return fs.readFileSync(path.join(root, relPath), 'utf-8'); }
   catch { return null; }
 }
 
-function writeFile(relPath, content) {
-  const full = path.join(__dirname, relPath);
+function writeFile(relPath, content, root = __dirname) {
+  const full = path.join(root, relPath);
   fs.mkdirSync(path.dirname(full), { recursive: true });
   fs.writeFileSync(full, content, 'utf-8');
 }
@@ -475,8 +475,9 @@ export function parsePortals(rawOverride) {
 // ---------------------------------------------------------------------------
 // pipeline.md management
 // ---------------------------------------------------------------------------
-function readPipeline() {
-  const content = readFile('data/pipeline.md') ?? '';
+function readPipeline(file = PIPELINE_PATH) {
+  let content = '';
+  try { content = fs.readFileSync(file, 'utf-8'); } catch { /* no pipeline file yet */ }
   const pending = [];
   for (const line of content.split('\n')) {
     const m = line.match(/^- \[ \] (.+)/);
@@ -496,9 +497,9 @@ const PIPELINE_PATH = path.join(__dirname, 'data', 'pipeline.md');
 
 // Every pipeline.md mutation goes through lib/pipeline-inbox.mjs (pipeline-lock
 // + atomic write): the row moves to the Processed section, never flipped in place.
-async function markPipelineDone(url, reportRelPath) {
+async function markPipelineDone(url, reportRelPath, file = PIPELINE_PATH) {
   const num = path.basename(reportRelPath ?? '').match(/^(\d+)-/)?.[1];
-  await markProcessed(PIPELINE_PATH, url, { ref: num ? `#${num}` : '#--' });
+  await markProcessed(file, url, { ref: num ? `#${num}` : '#--' });
 }
 
 async function addToPipeline(entries) {
@@ -603,10 +604,16 @@ async function cmdScan() {
 }
 
 // -- EVALUATE --
-async function cmdEvaluate(input, ctx) {
+/**
+ * @param {string|null} input @param {any} ctx
+ * @param {{ call?: typeof callOpenRouter, fetchPage?: typeof fetchJobPage, rootDir?: string }} [deps]
+ *   test seam: a fake model call, a fake page fetch and a temp project root (modes, reports, tracker
+ *   additions). Production passes nothing.
+ */
+export async function cmdEvaluate(input, ctx, { call = callOpenRouter, fetchPage = fetchJobPage, rootDir = __dirname } = {}) {
   tracker.recordZeroToken('scan');
   tracker.recordZeroToken('pdf payload');
-  const modeContent = readFile('modes/oferta.md') ?? readFile('modes/auto-pipeline.md') ?? '';
+  const modeContent = readFile('modes/oferta.md', rootDir) ?? readFile('modes/auto-pipeline.md', rootDir) ?? '';
 
   let jdText = input;
 
@@ -628,7 +635,7 @@ async function cmdEvaluate(input, ctx) {
   } else if (input.startsWith('http')) {
     console.log('Fetching job page...');
     try {
-      const content = await fetchJobPage(input);
+      const content = await fetchPage(input);
       jdText = `URL: ${input}\n\n${content}`;
     } catch (e) {
       console.error(e.message);
@@ -641,7 +648,7 @@ async function cmdEvaluate(input, ctx) {
 
   let resultObj;
   try {
-    resultObj = await callOpenRouter(systemPrompt, `Evaluate this job listing:\n\n${jdText}`);
+    resultObj = await call(systemPrompt, `Evaluate this job listing:\n\n${jdText}`);
   } catch (e) {
     console.error(`OpenRouter error: ${e.message}`);
     return null;
@@ -652,8 +659,8 @@ async function cmdEvaluate(input, ctx) {
   let reservedNumbers;
   try {
     reservedNumbers = await reserveReportNumbers(1, {
-      rootDir: __dirname,
-      reportsDir: path.join(__dirname, 'reports'),
+      rootDir,
+      reportsDir: path.join(rootDir, 'reports'),
     });
   } catch (e) {
     console.error(`Could not reserve a report number: ${e.message}`);
@@ -671,7 +678,7 @@ async function cmdEvaluate(input, ctx) {
     // Extract Legitimacy from LLM output or fall back to placeholder
     const legitMatch = result.match(/\*\*Legitimacy:\*\*\s*([^\n]+)/);
     const legitLine  = legitMatch ? `**Legitimacy:** ${legitMatch[1].trim()}` : '**Legitimacy:** unconfirmed';
-    writeFile(relPath, `**URL:** ${input || '(pasted)'}\n${legitLine}\n\n${result}`);
+    writeFile(relPath, `**URL:** ${input || '(pasted)'}\n${legitLine}\n\n${result}`, rootDir);
 
     const scoreMatch  = result.match(/(?:score|puntuaci[oó]n)[^\d]*(\d+\.?\d*)/i);
     const scoreValue  = scoreMatch ? parseFloat(scoreMatch[1]) : NaN;
@@ -680,7 +687,7 @@ async function cmdEvaluate(input, ctx) {
     const reportLink  = `[${numStr}](reports/${numStr}-${slug}-${today}.md)`;
     const tsvLine     = `${num}\t${today}\t${companyName}\t(see report)\tEvaluated\t${scoreStr}\t❌\t${reportLink}\t\n`;
     const tsvFile     = `batch/tracker-additions/or-${numStr}-${slug}.tsv`;
-    writeFile(tsvFile, `num\tdate\tcompany\trole\tstatus\tscore\tpdf\treport\tnotes\n${tsvLine}`);
+    writeFile(tsvFile, `num\tdate\tcompany\trole\tstatus\tscore\tpdf\treport\tnotes\n${tsvLine}`, rootDir);
 
     console.log(`\n✅ Report saved: ${relPath}`);
     console.log('\n─── EVALUATION ──────────────────────────────────────\n');
@@ -690,7 +697,7 @@ async function cmdEvaluate(input, ctx) {
     return relPath;
   } finally {
     try {
-      await releaseReportNumbers(reservedNumbers, { reportsDir: path.join(__dirname, 'reports') });
+      await releaseReportNumbers(reservedNumbers, { reportsDir: path.join(rootDir, 'reports') });
     } catch (e) {
       console.warn(`Could not release report reservation: ${e.message}`);
     }
@@ -698,8 +705,24 @@ async function cmdEvaluate(input, ctx) {
 }
 
 // -- PIPELINE --
-async function cmdPipeline(ctx) {
-  const pending = readPipeline();
+
+/**
+ * Why a pipeline row should be marked `[!]`, or null when the evaluation succeeded (D11).
+ * A thrown evaluation carries its message; a `null` report (fetch failed / provider error /
+ * no report number) is also an error, with a generic reason that says how to retry.
+ * @param {string|null} report @param {Error|null} evalError
+ */
+export function pipelineFailureReason(report, evalError) {
+  if (evalError) return evalError.message;
+  return report ? null : 'evaluation produced no report (see the log above); re-queue as - [ ] to retry';
+}
+/**
+ * @param {any} ctx
+ * @param {{ evaluate?: (url: string, ctx: any) => Promise<string|null>, pipelinePath?: string, delayMs?: number }} [deps]
+ *   test seam: a fake evaluator, a temp pipeline file and no rate-limit pause. Production passes nothing.
+ */
+export async function cmdPipeline(ctx, { evaluate = cmdEvaluate, pipelinePath = PIPELINE_PATH, delayMs = RATE_LIMIT_DELAY_MS } = {}) {
+  const pending = readPipeline(pipelinePath);
   if (pending.length === 0) {
     console.log('No pending listings in pipeline.md.');
     return;
@@ -713,23 +736,23 @@ async function cmdPipeline(ctx) {
     let report = null;
     let evalError = null;
     try {
-      report = await cmdEvaluate(item.url, ctx);
+      report = await evaluate(item.url, ctx);
     } catch (e) {
       evalError = e;
       console.error(`  Error: ${e.message}`);
     }
-    // A thrown evaluation is an unambiguous error outcome with a reason: mark
-    // the row `[!]` instead of leaving it pending forever. A bare `null` return
-    // (fetch failed / provider error / no report number) stays pending: it
-    // carries no reason and can be transient (owner decision, see report).
+    // Any failed evaluation (a throw, or a `null` return: fetch failed / provider
+    // error / no report number) marks the row `[!]` instead of leaving it pending
+    // forever (D11). It may be transient, so the reason says how to retry.
     try {
-      if (evalError) await markError(PIPELINE_PATH, item.url, evalError.message);
-      else if (report) await markPipelineDone(item.url, report);
+      const reason = pipelineFailureReason(report, evalError);
+      if (reason) await markError(pipelinePath, item.url, reason);
+      else await markPipelineDone(item.url, report, pipelinePath);
     } catch (e) {
       console.error(`  Could not update pipeline.md: ${e.message}`);
     }
     if (i < pending.length - 1) {
-      await new Promise(r => setTimeout(r, RATE_LIMIT_DELAY_MS));
+      await new Promise(r => setTimeout(r, delayMs));
     }
   }
 
