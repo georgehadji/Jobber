@@ -22,6 +22,12 @@ Two gates must both be satisfied for a plugin to run: it must be **enabled**
 (`node plugins.mjs enable <id> --confirm`, which records your consent) **and** its
 keys must be in your `.env`. `node doctor.mjs` shows what's missing.
 
+Enabling a non-bundled plugin by editing `config/plugins.yml` by hand does not
+record consent: once a `plugins.lock` exists, such a plugin is skipped with a
+notice until you run `node plugins.mjs enable <id> --confirm` and review its
+capability card. Bundled plugins, and installs from before `plugins.lock`
+existed, are pinned automatically on first load.
+
 ### Trust badges
 
 | Badge | Meaning |

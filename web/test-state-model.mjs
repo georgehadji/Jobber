@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import yaml from "js-yaml";
 import {
   machineFromDoc, findState, resolveCell, canonStatus, displayStates, displayLabels, tabValues, funnelStages,
-  legalMoves, correctionPrompt, terminalHint, statesProse,
+  legalMoves, correctionPrompt, terminalHint, statesProse, STATE_ID, REGISTRY_FALLBACK_DOC,
 } from "./src/lib/core/state-model.ts";
 
 const WEB = fileURLToPath(new URL(".", import.meta.url));
@@ -188,9 +188,13 @@ test("correctionPrompt names the live move", () => {
 // ── ABSENCE: no hard-coded canonical list outside states.ts ───────────────────────────────────────
 // Static text scan: fails closed (a false positive is the safe direction). A determined rewrite
 // (building the list from fragments, a JSON import, ...) evades it; it only catches the copy-paste
-// drift that happened before (#2249). states.ts keeps its FALLBACK on purpose.
+// drift that happened before (#2249). The registry block gen-web-states.mjs generates into
+// state-model.ts is blanked first (as validate-state-machines.mjs does): it is derived, and its
+// freshness is asserted below.
 const LABELS = new Set(M.states.flatMap((s) => [s.label.toLowerCase(), s.id]));
-function hardCodedLists(src) {
+const stripGenerated = (src) => src.replace(/^[^\n]*>>> machine:[^\n]*\n[\s\S]*?^[^\n]*<<< machine:[^\n]*$/gm, (m) => m.replace(/[^\n]/g, " "));
+function hardCodedLists(raw) {
+  const src = stripGenerated(raw);
   const hits = [];
   for (const m of src.matchAll(/\[([^\[\]]*)\]/g)) {
     const found = new Set([...m[1].matchAll(/"([A-Za-z_]+)"/g)].map((x) => x[1].toLowerCase()).filter((x) => LABELS.has(x)));
@@ -218,13 +222,31 @@ test("control: the scanner flags a hard-coded canonical array and ignores ordina
   assert.equal(hardCodedLists('const two = ["Applied", "Offer"];').length, 0);
 });
 
-test("no web source outside lib/core/states.ts hard-codes the canonical state list", () => {
+test("control: a generated registry block is not a hard-coded list, the same list outside it is", () => {
+  const list = 'const A = ["Evaluated", "Applied", "Offer"];';
+  assert.equal(hardCodedLists(`// >>> machine:x:begin\n${list}\n// <<< machine:x:end\n`).length, 0);
+  assert.equal(hardCodedLists(`// >>> machine:x:begin\n// <<< machine:x:end\n${list}\n`).length, 1);
+});
+
+test("no web source hard-codes the canonical state list (generated registry block excepted)", () => {
   const offenders = [];
   for (const p of walk(join(WEB, "src"))) {
     const rel = relative(WEB, p).replaceAll("\\", "/");
-    if (rel === "src/lib/core/states.ts") continue; // the one allowed copy: the unreadable-file FALLBACK
     const hits = hardCodedLists(readFileSync(p, "utf8"));
     if (hits.length) offenders.push(`${rel}: ${hits.join(" | ")}`);
   }
   assert.deepEqual(offenders, []);
+});
+
+// ── GENERATED registry block (gen-web-states.mjs) ─────────────────────────────────────────────────
+test("the compiled-in fallback document describes the same machine as templates/states.yml", () => {
+  assert.deepEqual(machineFromDoc(REGISTRY_FALLBACK_DOC), M);
+  assert.deepEqual(REGISTRY_FALLBACK_DOC.states.map((s) => s.dashboard_group), doc.states.map((s) => s.dashboard_group ?? s.id));
+  // Control: one changed label makes the comparison fail, so the equality above is not vacuous.
+  const tampered = { ...REGISTRY_FALLBACK_DOC, states: REGISTRY_FALLBACK_DOC.states.map((s, i) => (i === 0 ? { ...s, label: s.label + "X" } : s)) };
+  assert.notDeepEqual(machineFromDoc(tampered), M);
+});
+
+test("STATE_ID has exactly one entry per registry state, mapping each id to itself", () => {
+  assert.deepEqual(Object.entries(STATE_ID), M.states.map((s) => [s.id, s.id]));
 });

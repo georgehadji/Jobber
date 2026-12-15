@@ -25,7 +25,7 @@ import * as yaml from 'js-yaml';
 import { resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
 import { readTrackerSafe } from './tracker-utils.mjs';
 import { normalizeStatus, analyzeFromContent } from './followup-cadence.mjs';
-import { loadMachine, canonicalize, APPLICATION_STATUS } from './lib/state-machine.mjs';
+import { loadMachine, canonicalize, groupLabels, APPLICATION_STATUS } from './lib/state-machine.mjs';
 import { computeConsecutiveFailures, parsePortalHealthTsv } from './lib/portal-health.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
@@ -38,20 +38,20 @@ const PORTAL_HEALTH_FILE = join(ROOT, 'data', 'portal-health.tsv');
 
 const STATUS_MACHINE = loadMachine(APPLICATION_STATUS);
 
-// Bucket display order for byStatus (JSON key order and the summary line); the registry
-// declares Hired last, so this order is kept here. Labels are resolved through the registry.
-const CANONICAL_STATUSES = ['Evaluated', 'Applied', 'Responded', 'Interview', 'Offer', 'Hired', 'Rejected', 'Discarded', 'SKIP'];
+// Bucket display order for byStatus (JSON key order and the summary line): the `funnel` group of
+// templates/states.yml (Hired after Offer; the states: list itself declares Hired last).
+const CANONICAL_STATUSES = groupLabels(STATUS_MACHINE, 'funnel');
 
 // In-flight applications. Deliberately NARROWER than the dashboard's
 // ActiveApps (which also counts Evaluated): an evaluated-but-never-sent row is
 // a candidate, not an application in flight. Hired is a terminal success, not
 // in flight, so it is intentionally excluded here (but see PURSUED/funnel).
-const ACTIVE_STATUSES = new Set(['Applied', 'Responded', 'Interview', 'Offer']);
+const ACTIVE_STATUSES = new Set(groupLabels(STATUS_MACHINE, 'active'));
 
 // Rows that count toward avgScoreApplied — jobs the user actually pursued.
 // Plain avgScore mixes in SKIP/Discarded and understates real fit. Hired is
 // the fullest pursuit of all, so it belongs here.
-const PURSUED_STATUSES = new Set(['Applied', 'Responded', 'Interview', 'Offer', 'Hired', 'Rejected']);
+const PURSUED_STATUSES = new Set(groupLabels(STATUS_MACHINE, 'pursued'));
 
 const round1 = (n) => Math.round(n * 10) / 10;
 const pct = (part, total) => (total > 0 ? round1((part / total) * 100) : 0);
@@ -164,10 +164,11 @@ export function computeColdAppNums(trackerContent, followupsContent) {
  */
 export function computeFunnel(byStatus) {
   const n = (k) => byStatus[k] || 0;
-  const everApplied = n('Applied') + n('Responded') + n('Interview') + n('Offer') + n('Hired') + n('Rejected');
-  const everResponded = n('Responded') + n('Interview') + n('Offer') + n('Hired');
-  const everInterview = n('Interview') + n('Offer') + n('Hired');
-  const everOffer = n('Offer') + n('Hired');
+  const sum = (group) => groupLabels(STATUS_MACHINE, group).reduce((acc, label) => acc + n(label), 0);
+  const everApplied = sum('pursued');
+  const everResponded = sum('advanced');
+  const everInterview = sum('reached_interview');
+  const everOffer = sum('reached_offer');
   return {
     everApplied,
     everResponded,

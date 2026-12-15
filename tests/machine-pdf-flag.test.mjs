@@ -71,16 +71,41 @@ function sandbox() {
   }
 }
 
-// every glyph the code literally writes as a PDF value is a machine alias (source text; absence of a
-// stray glyph fails closed, a comment mention would only be a false positive)
+// Phase 4.5 swap: the two writers derive their glyphs from the registry, so NO glyph literal is assigned
+// to a pdf field any more (source text; a stray literal fails closed, a comment mention is a false positive).
+const PDF_LITERAL = [/\bpdf(?:\s*:|\])\s*=?\s*'([^']+)'/g, /parts\[colmap\.pdf\]\s*=\s*'([^']+)'/g, /\.pdf\s*!==?\s*'([^']+)'/g];
+const literals = src => [...new Set(PDF_LITERAL.flatMap(re => [...src.matchAll(re)].map(m => m[1])))];
 for (const f of ['merge-tracker.mjs', 'sync-pdf-flags.mjs']) {
   const src = readFileSync(join(ROOT, f), 'utf-8');
-  const written = [...new Set([...src.matchAll(/\bpdf(?:\s*:|\])\s*=?\s*'([^']+)'/g), ...src.matchAll(/parts\[colmap\.pdf\]\s*=\s*'([^']+)'/g)].map(m => m[1]))];
-  eq(`${f}: every literal assigned to a pdf field is a pdf-flag glyph (found ${JSON.stringify(written)})`, [written.length > 0, written.filter(g => !id(g))], [true, []]);
+  eq(`${f}: no glyph literal is assigned to or compared with a pdf field (derived from the registry)`, literals(src), []);
+  eq(`${f}: reads the glyphs through the pdf-flag machine`, /loadMachine\('pdf-flag'\)/.test(src) && /stateAlias\(/.test(src), true);
+  eq(`control: the same scan finds a re-introduced literal in ${f}`, literals(`${src}\nrow.pdf !== '\u2705'; x = { pdf: '\u274c' };`).sort(), ['\u2705', '\u274c']);
 }
-
-// ── check() kinds ──
-eq('❌ -> ✅ is a declared forward move', check(machine, '❌', '✅').kind, 'forward');
-eq('✅ -> ❌ (a downgrade) leaves the terminal state and is refused', [check(machine, '✅', '❌').kind, check(machine, '✅', '❌').ok], ['terminal-exit', false]);
-eq('❌ -> — is not a declared edge and policy forbids backward moves between live states', [check(machine, '❌', '—').kind, check(machine, '❌', '—').ok], ['illegal', false]);
-eq('an unknown glyph is unknown-to', check(machine, '❌', '📄').kind, 'unknown-to');
+// the registry-derived values are the glyphs the tracker has always held
+{
+  const { stateAlias } = await import('../lib/machine-vocab.mjs');
+  eq('stateAlias yields the historical glyphs (generated ✅, missing ❌, not-applicable —)',
+    [stateAlias(machine, 'generated'), stateAlias(machine, 'missing'), stateAlias(machine, 'not-applicable')], ['\u2705', '\u274c', '\u2014']);
+  let msg = null; try { stateAlias(machine, 'nope'); } catch (e) { msg = e.message; }
+  eq('control: an unknown state id throws instead of yielding undefined', /no state "nope"/.test(msg ?? ''), true);
+}
+// the cell can also hold a path or be blank: sync-pdf-flags upgrades those, merge-tracker leaves them (asymmetry pinned)
+{
+  const mk = (n, co, cell) => `| ${n} | 2026-01-0${n} | ${co} | Eng | 4.0/5 | Evaluated | ${cell} | [${n}](reports/${n}-${co.toLowerCase()}.md) | |`;
+  const tracker = ['# Applications Tracker', '', '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |', '|---|------|---------|------|-------|--------|-----|--------|-------|',
+    mk(1, 'Acme', 'output/a.pdf'), mk(2, 'Globex', ''), ''].join('\n');
+  const run = script => {
+    const sb = sandbox();
+    if (!sb) return null;
+    try {
+      writeFileSync(sb.tracker, tracker);
+      spawnSync(NODE, [join(ROOT, script)], { cwd: sb.tmp, env: sb.env, encoding: 'utf-8', timeout: 60000 });
+      return glyphs(readFileSync(sb.tracker, 'utf-8'));
+    } finally { rmSync(sb.tmp, { recursive: true, force: true }); }
+  };
+  const m = run('merge-tracker.mjs'), sy = run('sync-pdf-flags.mjs');
+  if (m && sy) {
+    eq('merge-tracker leaves a path-valued and a blank PDF cell alone (it upgrades only the missing glyph)', m, ['output/a.pdf', '']);
+    eq('control: sync-pdf-flags upgrades both (anything that is not the generated glyph)', sy, ['\u2705', '\u2705']);
+  }
+}

@@ -9,7 +9,7 @@ import { join } from 'path';
 import { tmpdir } from 'os';
 import { spawnSync } from 'child_process';
 import { loadMachine } from '../lib/state-machine.mjs';
-import { renderGo, OUT_REL } from '../gen-go-states.mjs';
+import { renderGo, goName, goNameProblems, reservedGoNames, OUT_REL } from '../gen-go-states.mjs';
 
 console.log('\ngo dashboard state registry (Phase 4.2)');
 
@@ -21,6 +21,23 @@ const committed = norm(readFileSync(join(ROOT, OUT_REL), 'utf-8'));
 eq('states_gen.go equals a fresh render of templates/states.yml', committed === renderGo(machine), true);
 eq('the header says GENERATED — do not edit', committed.startsWith('// GENERATED — do not edit.'), true);
 eq('every registry state appears with its id and label', machine.states.every(s => committed.includes(`{ID: "${s.id}", Label: "${s.label}", Terminal: ${s.terminal}`)), true);
+eq('every registry state has a State<Id> constant spelling its id', machine.states.every(s => new RegExp(`\\tState${goName(s.id)}\\s+= "${s.id}"\\n`).test(committed)), true);
+{
+  const lineOf = (text, name) => text.split('\n').find(l => new RegExp(`^\\t${name}\\s+= `).test(l)) ?? null;
+  const wrongGroups = (text) => Object.entries(machine.groups)
+    .filter(([n, ids]) => lineOf(text, `Group${goName(n)}`)?.replace(/^\t\w+\s+= /, '') !== `[]string{${ids.map(i => `"${i}"`).join(', ')}}`)
+    .map(([n]) => n);
+  eq('every groups: subset is emitted as its own Group<Name> slice, with its own members in registry order', wrongGroups(committed), []);
+  // control: swap two groups' member lists in the text; the check must name exactly those two
+  const a = lineOf(committed, 'GroupClosed'), b = lineOf(committed, 'GroupAwaitingReply');
+  if (a && b) {
+    const listOf = (l) => l.replace(/^\t\w+\s+= /, '');
+    const swapped = committed.replace(a, a.replace(listOf(a), listOf(b))).replace(b, b.replace(listOf(b), listOf(a)));
+    eq('control: a file with two groups\' lists swapped is caught, naming both', wrongGroups(swapped).sort(), ['awaiting_reply', 'closed']);
+  } else fail('control setup: GroupClosed / GroupAwaitingReply not found in states_gen.go');
+}
+const lessGroup = { ...machine, groups: { ...machine.groups, closed: machine.groups.closed.slice(1) } };
+eq('control: a registry with one group member removed renders a DIFFERENT file', renderGo(lessGroup) !== committed, true);
 
 // control: remove one label from the machine and the render must differ from the committed file
 const tampered = { ...machine, states: machine.states.map((s, i) => (i === 0 ? { ...s, label: s.label + 'X' } : s)) };
@@ -28,6 +45,14 @@ eq('control: a registry with one label changed renders a DIFFERENT file (stalene
 const lessEdge = { ...machine, transitions: { ...machine.transitions, applied: [] } };
 eq('control: a registry with one edge removed renders a DIFFERENT file', renderGo(lessEdge) !== committed, true);
 
+// Go name collisions: refused before a file that cannot compile is written.
+const reserved = reservedGoNames(ROOT);
+eq('control: the real registry produces no colliding Go names', goNameProblems(machine, reserved), []);
+eq('reservedGoNames sees the hand-written funcs of package data', ['StateLabel', 'StateByID', 'IsStateID'].map(n => reserved.has(n)), [true, true, true]);
+const withLabel = { ...machine, states: [...machine.states, { ...machine.states[0], id: 'label' }] };
+eq('a state id that becomes an existing func name (label -> StateLabel) is reported', goNameProblems(withLabel, reserved), ['state "label" becomes StateLabel, which package data already declares']);
+const twins = { ...machine, groups: { ...machine.groups, 'reached-offer': ['offer'] } };
+eq('two names that map to one Go identifier are reported', goNameProblems(twins, reserved), ['group "reached-offer" and group "reached_offer" both become GroupReachedOffer']);
 const cli = spawnSync(NODE, [join(ROOT, 'gen-go-states.mjs'), '--check'], { encoding: 'utf-8' });
 eq('gen-go-states.mjs --check exits 0 on the committed file', [cli.status, cli.stderr], [0, '']);
 

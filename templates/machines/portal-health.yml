@@ -20,6 +20,11 @@
 #   `unprobed` (aliases skipped/unverified/none) is never written to portal-health.tsv; it means
 #   "no health signal" and is the initial state (a company with no record yet).
 #
+# The streak classes are the `groups:` at the end of this file; lib/portal-health.mjs healthEffect derives
+# from them (healthy resets, neutral skips, failure counts). A state in no group (`unprobed`) and any string
+# that is not a state id fall into `failure` -- exact id match only, aliases are NOT canonicalized (the log
+# is never rewritten; pinned by tests/machine-portal-health.test.mjs).
+#
 # KNOWN DRIFT (pinned by the parity test, NOT fixed here):
 #   * (Resolved) The failure classification used to be copy-pasted three times and drifted once (D12).
 #     It now lives only in lib/portal-health.mjs `healthEffect`; scan.mjs and stats.mjs share it.
@@ -87,3 +92,9 @@ policy:
   unknown_input: map:unknown
   exit_terminal: force
 writers: [scan.mjs]
+
+# Streak classes read by lib/portal-health.mjs healthEffect (disjoint; failure is also the default).
+groups:
+  healthy: [reachable, empty]
+  neutral: [rate_limited]
+  failure: [slug_gone, network, auth, server, unknown]

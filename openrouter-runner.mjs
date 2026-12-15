@@ -23,6 +23,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import readline from 'node:readline';
 import * as yaml from 'js-yaml';
+import { loadMachine } from './lib/state-machine.mjs';
+import { stateId } from './lib/machine-vocab.mjs';
 import { outputLanguageInstruction, parseOutputLanguage } from './profile-language.mjs';
 import {
   formatReportNumber, releaseReportNumbers, reserveReportNumbers,
@@ -30,6 +32,10 @@ import {
 import { TokenAccumulator, formatBreakdown, normalizeOpenAIUsage } from './lib/token-tracker.mjs';
 import { baseUrlFor, apiKeyFor, pinnedModelFor, MAX_OUTPUT_TOKENS } from './lib/llm-providers.mjs';
 import { appendPending, markProcessed, markError } from './lib/pipeline-inbox.mjs';
+
+
+// "No tier assessed" value (legitimacy-tier machine `unconfirmed`; same spelling as eval-runner after D13).
+const LEGITIMACY_UNCONFIRMED = stateId(loadMachine('legitimacy-tier'), 'unconfirmed');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const tracker = new TokenAccumulator();
@@ -677,7 +683,7 @@ export async function cmdEvaluate(input, ctx, { call = callOpenRouter, fetchPage
 
     // Extract Legitimacy from LLM output or fall back to placeholder
     const legitMatch = result.match(/\*\*Legitimacy:\*\*\s*([^\n]+)/);
-    const legitLine  = legitMatch ? `**Legitimacy:** ${legitMatch[1].trim()}` : '**Legitimacy:** unconfirmed';
+    const legitLine  = legitMatch ? `**Legitimacy:** ${legitMatch[1].trim()}` : `**Legitimacy:** ${LEGITIMACY_UNCONFIRMED}`;
     writeFile(relPath, `**URL:** ${input || '(pasted)'}\n${legitLine}\n\n${result}`, rootDir);
 
     const scoreMatch  = result.match(/(?:score|puntuaci[oó]n)[^\d]*(\d+\.?\d*)/i);

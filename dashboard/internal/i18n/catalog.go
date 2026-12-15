@@ -6,10 +6,13 @@ import (
 	"reflect"
 	"strings"
 	"time"
+
+	"github.com/santifer/jobber/dashboard/internal/data"
 )
 
 // Catalog holds all localized UI strings, labels, table headers, and formats
-// for the Go TUI Dashboard. It provides a static, zero-dependency translation architecture.
+// for the Go TUI Dashboard. It provides a static translation architecture; its only project dependency
+// is package data, for the registry labels the English status and tab names are built from.
 type Catalog struct {
 	// Screen banners & general
 	AppTitle       string
@@ -213,6 +216,11 @@ func (c *Catalog) FormatTimeAgo(dateStr string) string {
 }
 
 // En is the static English translation catalog.
+// English status and tab names are the registry labels (templates/states.yml, generated into
+// data.States), so a renamed state can never leave the English UI showing the old spelling.
+func status(id string) string { return data.StateLabel(id) }
+func tab(id string) string    { return strings.ToUpper(data.StateLabel(id)) }
+
 var En = Catalog{
 	// Screen banners & general
 	AppTitle:       "CAREER PIPELINE",
@@ -222,16 +230,16 @@ var En = Catalog{
 
 	// Tabs & filters
 	TabAll:       "ALL",
-	TabEvaluated: "EVALUATED",
-	TabApplied:   "APPLIED",
-	TabInterview: "INTERVIEW",
-	TabResponded: "RESPONDED",
-	TabOffer:     "OFFER",
-	TabHired:     "HIRED",
+	TabEvaluated: tab(data.StateEvaluated),
+	TabApplied:   tab(data.StateApplied),
+	TabInterview: tab(data.StateInterview),
+	TabResponded: tab(data.StateResponded),
+	TabOffer:     tab(data.StateOffer),
+	TabHired:     tab(data.StateHired),
 	TabTop:       "TOP ≥4",
-	TabSkip:      "SKIP",
-	TabRejected:  "REJECTED",
-	TabDiscarded: "DISCARDED",
+	TabSkip:      tab(data.StateSkip),
+	TabRejected:  tab(data.StateRejected),
+	TabDiscarded: tab(data.StateDiscarded),
 
 	// Table column headers
 	ColFit:      "FIT",
@@ -271,15 +279,15 @@ var En = Catalog{
 	TimeDaysAgo:   "%dd ago",
 
 	// Status display names
-	StatusEvaluated: "Evaluated",
-	StatusApplied:   "Applied",
-	StatusResponded: "Responded",
-	StatusInterview: "Interview",
-	StatusOffer:     "Offer",
-	StatusRejected:  "Rejected",
-	StatusDiscarded: "Discarded",
-	StatusSkip:      "SKIP",
-	StatusHired:     "Hired",
+	StatusEvaluated: status(data.StateEvaluated),
+	StatusApplied:   status(data.StateApplied),
+	StatusResponded: status(data.StateResponded),
+	StatusInterview: status(data.StateInterview),
+	StatusOffer:     status(data.StateOffer),
+	StatusRejected:  status(data.StateRejected),
+	StatusDiscarded: status(data.StateDiscarded),
+	StatusSkip:      status(data.StateSkip),
+	StatusHired:     status(data.StateHired),
 
 	// Additional UI strings
 	NoData:        "No data",

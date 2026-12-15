@@ -15,12 +15,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { matchCandidates, classifyReply } from './reply-matcher.mjs';
+import { matchCandidates, classifyReply, NO_TRACKER_UPDATE, NEEDS_REVIEW } from './reply-matcher.mjs';
+import { loadMachine } from './lib/state-machine.mjs';
+import { stateLabel } from './lib/machine-vocab.mjs';
 import { resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
 import {
   openTrackerTransaction, rebuildRow, resolveTrackerPath, appendStatusLog,
 } from './tracker-utils.mjs';
 import { applyStatusChange } from './lib/status-gate.mjs';
+
+// classifyReply's `type` strings are reply-candidate machine labels (Phase 4.5).
+const TYPE_INTERVIEW = stateLabel(loadMachine('reply-candidate'), 'interview');
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_CANDIDATES_PATH = path.join(__dirname, 'data', 'reply-candidates.json');
@@ -277,7 +282,7 @@ async function main() {
 
     // Print Signal for Interview classification when meaningful
     const signalDesc = getSignalDesc(cand.subject + ' ' + cand.body_snippet, cand.signal);
-    if (classification.type === 'Interview' && signalDesc && signalDesc !== 'none') {
+    if (classification.type === TYPE_INTERVIEW && signalDesc && signalDesc !== 'none') {
       console.log(`   Signal: ${signalDesc}`);
     }
 
@@ -288,7 +293,7 @@ async function main() {
     console.log(`   Suggested tracker update: ${classification.suggestedTrackerUpdate}`);
     console.log('');
 
-    if (match.application_num !== null && classification.suggestedTrackerUpdate !== 'none' && classification.suggestedTrackerUpdate !== 'Needs Review') {
+    if (match.application_num !== null && classification.suggestedTrackerUpdate !== NO_TRACKER_UPDATE && classification.suggestedTrackerUpdate !== NEEDS_REVIEW) {
       const app = apps.find(a => a.num === match.application_num);
       if (app && app.status !== classification.suggestedTrackerUpdate) {
         recommendations.push({

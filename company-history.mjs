@@ -47,6 +47,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import * as yaml from 'js-yaml';
 
 import { parseScanHistory, detectReposts } from './detect-reposts.mjs';
+import { loadMachine, groupIds, groupLabels, APPLICATION_STATUS } from './lib/state-machine.mjs';
 import { classifyPostingReality } from './lib/posting-reality.mjs';
 import { normalizeCompany, resolveTrackerPath, readTrackerSafe } from './tracker-utils.mjs';
 import { resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
@@ -64,8 +65,10 @@ const DEFAULT_STALE_AFTER_DAYS = 365;
 const DEFAULT_SILENCE_WINDOW_DAYS = 28;
 
 // Statuses that count as "the company answered" — a rejection IS an answer.
-const RESPONDED_STATUSES = new Set(['responded', 'interview', 'offer', 'rejected']);
-const OUTCOME_LABELS = { responded: 'Responded', interview: 'Interview', offer: 'Offer', rejected: 'Rejected' };
+const ANSWERED_MACHINE = loadMachine(APPLICATION_STATUS);
+const RESPONDED_STATUSES = new Set(groupIds(ANSWERED_MACHINE, 'answered'));
+const OUTCOME_LABELS = Object.fromEntries(
+  groupIds(ANSWERED_MACHINE, 'answered').map((id, i) => [id, groupLabels(ANSWERED_MACHINE, 'answered')[i]]));
 
 const EXPLANATION_LINE =
   'high-volume inboxes, evergreen requisitions, re-opened searches, and your own unlogged responses ' +

@@ -3,6 +3,49 @@
 // through lib/core/states.ts (the only reader); this file only interprets it. It mirrors
 // lib/state-machine.mjs describe()/check() — web/test-state-model.mjs cross-checks the two.
 
+// >>> machine:application-status:ts:begin (generated from templates/states.yml by gen-web-states.mjs -- do not edit by hand)
+/** State ids, one per registry state: spell a canonical id as STATE_ID.<id>, never as a literal. */
+export const STATE_ID = {
+  "evaluated": "evaluated",
+  "applied":   "applied",
+  "responded": "responded",
+  "interview": "interview",
+  "offer":     "offer",
+  "rejected":  "rejected",
+  "discarded": "discarded",
+  "skip":      "skip",
+  "hired":     "hired",
+} as const;
+
+/** templates/states.yml as of generation. lib/core/states.ts uses it only when the file is unreadable. */
+export const REGISTRY_FALLBACK_DOC = {
+  initial: "evaluated",
+  policy: { backward_between_live: "correction", unknown_input: "reject", exit_terminal: "force" },
+  states: [
+    { id: "evaluated", label: "Evaluated", aliases: ["evaluada"], description: "Offer evaluated with report, pending decision", terminal: false, dashboard_group: "evaluated" },
+    { id: "applied", label: "Applied", aliases: ["aplicado", "enviada", "aplicada", "sent"], description: "Application submitted", terminal: false, dashboard_group: "applied" },
+    { id: "responded", label: "Responded", aliases: ["respondido"], description: "Company has responded (not yet interview)", terminal: false, dashboard_group: "responded" },
+    { id: "interview", label: "Interview", aliases: ["entrevista"], description: "Active interview process", terminal: false, dashboard_group: "interview" },
+    { id: "offer", label: "Offer", aliases: ["oferta"], description: "Offer received", terminal: false, dashboard_group: "offer" },
+    { id: "rejected", label: "Rejected", aliases: ["rechazado", "rechazada"], description: "Rejected by company", terminal: true, dashboard_group: "rejected" },
+    { id: "discarded", label: "Discarded", aliases: ["descartado", "descartada", "cerrada", "cancelada"], description: "Discarded by candidate or offer closed", terminal: true, dashboard_group: "discarded" },
+    { id: "skip", label: "SKIP", aliases: ["no_aplicar", "no aplicar", "skip", "monitor"], description: "Doesn't fit, don't apply", terminal: false, dashboard_group: "skip" },
+    { id: "hired", label: "Hired", aliases: ["contratado", "contratada", "hired", "accepted", "accept"], description: "Offer accepted, job landed!", terminal: true, dashboard_group: "hired" },
+  ],
+  transitions: {
+    "evaluated": ["applied", "responded", "rejected", "discarded", "skip"],
+    "applied": ["responded", "interview", "rejected", "discarded", "skip"],
+    "responded": ["interview", "rejected", "discarded", "skip"],
+    "interview": ["offer", "rejected", "discarded", "hired"],
+    "offer": ["hired", "rejected", "discarded"],
+    "rejected": [],
+    "discarded": [],
+    "skip": ["evaluated", "discarded"],
+    "hired": [],
+  } as Record<string, string[]>,
+};
+// <<< machine:application-status:ts:end
+
 export type MachineState = {
   id: string;
   label: string;
@@ -86,15 +129,15 @@ export function resolveCell(machine: StateMachineView, raw: string): MachineStat
 // (they mirror lib/status-extra-aliases.mjs plus a few Spanish/legacy ones). Pending owner
 // decision D2 — do NOT widen this table; values are state ids.
 const EXTRA_DISPLAY_ALIASES: Record<string, string> = {
-  evaluado: "evaluated",
-  condicional: "evaluated",
-  hold: "evaluated",
-  evaluar: "evaluated",
-  verificar: "evaluated",
-  respondida: "responded",
-  contestada: "responded",
-  duplicado: "discarded",
-  repost: "discarded",
+  evaluado: STATE_ID.evaluated,
+  condicional: STATE_ID.evaluated,
+  hold: STATE_ID.evaluated,
+  evaluar: STATE_ID.evaluated,
+  verificar: STATE_ID.evaluated,
+  respondida: STATE_ID.responded,
+  contestada: STATE_ID.responded,
+  duplicado: STATE_ID.discarded,
+  repost: STATE_ID.discarded,
 };
 
 /** Display token for a raw status: the canonical label UPPERCASED; unknown text is just uppercased. */

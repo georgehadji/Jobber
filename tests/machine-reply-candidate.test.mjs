@@ -46,14 +46,20 @@ eq('every suggestedTrackerUpdate is none, Needs Review, or an application-status
   updates.filter(u => !SENTINELS.includes(u) && !canonicalize(tracker, u)), []);
 eq('control: a made-up status is NOT an application-status label (the check above can fail)', !!canonicalize(tracker, 'Maybe'), false);
 
-// ── source parity: no `type:` literal in the classifier is missing from the machine ──
-const labels = src => [...src.matchAll(/\btype:\s*'([^']+)'/g)].map(m => m[1]);
+// ── source parity (Phase 4.5): the classifier takes its type/status strings from the registry ──
+const labels = src => [...src.matchAll(/\b(?:type|suggestedTrackerUpdate):\s*'([^']+)'/g)].map(m => m[1]);
 const SRC = readFileSync(join(ROOT, 'reply-matcher.mjs'), 'utf-8');
-const inSource = [...new Set(labels(SRC))];
-eq('every `type: \'...\'` literal in reply-matcher.mjs is a classified state label', inSource.filter(t => !CLASSIFIED.includes(t)), []);
-eq('...and every classified label appears in the source (no stale state)', CLASSIFIED.filter(t => !inSource.includes(t)), []);
-eq('control: the same scan over a source with an extra type reports it as missing',
-  labels(`${SRC}\n{ type: 'Snoozed' }`).filter(t => !CLASSIFIED.includes(t)), ['Snoozed']);
+eq('reply-matcher.mjs: no `type:` / `suggestedTrackerUpdate:` string literal remains (derived from the registry)', labels(SRC), []);
+eq('control: the same scan finds a re-introduced literal', labels(`${SRC}\n{ type: 'Snoozed', suggestedTrackerUpdate: 'Offer' }`), ['Snoozed', 'Offer']);
+eq('reply-matcher.mjs reads the machines it derives from', [/loadMachine\('reply-candidate'\)/.test(SRC), /loadMachine\(APPLICATION_STATUS\)/.test(SRC)], [true, true]);
+const WATCH = readFileSync(join(ROOT, 'reply-watch.mjs'), 'utf-8');
+eq('reply-watch.mjs: no `classification.type === \'...\'` or sentinel-literal comparison remains',
+  [/classification\.type\s*===?\s*'/.test(WATCH), /suggestedTrackerUpdate\s*!==?\s*'/.test(WATCH)], [false, false]);
+eq('control: that scan matches the old spelling', /classification\.type\s*===?\s*'/.test("classification.type === 'Interview'"), true);
+{
+  const rm = await import('../reply-matcher.mjs');
+  eq('the exported sentinels are the historical strings', [rm.NO_TRACKER_UPDATE, rm.NEEDS_REVIEW], ['none', 'Needs Review']);
+}
 
 // ── the signal values are documented on the pending state; paste-reply writes null ──
 const SIGNALS = [...new Set([...SRC.matchAll(/signal === '([a-z_]+)'/g)].map(m => m[1]))].sort();

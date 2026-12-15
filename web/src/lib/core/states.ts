@@ -2,14 +2,14 @@ import fs from "node:fs";
 import path from "node:path";
 import yaml from "js-yaml";
 import { jobberRoot } from "@/lib/jobber";
-import { machineFromDoc, type StateMachineView } from "@/lib/core/state-model";
+import { machineFromDoc, REGISTRY_FALLBACK_DOC, type StateMachineView } from "@/lib/core/state-model";
 
 /**
  * ACL for templates/states.yml — the SINGLE SOURCE OF TRUTH for canonical
  * application states (Jobber writer + dashboard reader both read it). Per the
  * web↔core contract we READ it live and never hardcode the list (the maintainer
  * once mis-listed it from memory — the file had one more). The FALLBACK below is
- * only a last resort if the file is unreadable, and is kept identical to the file.
+ * only a last resort if the file is unreadable; it is generated from the file (gen-web-states.mjs).
  *
  * THIS FILE IS THE ONLY place the web app gets the state list, aliases and transitions
  * (STATE-MACHINES-PLAN §4.4). Server code imports it; client components get the
@@ -23,30 +23,16 @@ export type CanonicalState = {
   group: string;
 };
 
-const FALLBACK: CanonicalState[] = [
-  { id: "evaluated", label: "Evaluated", aliases: ["evaluada"], description: "Offer evaluated with report, pending decision", group: "evaluated" },
-  { id: "applied", label: "Applied", aliases: ["aplicado", "enviada", "aplicada", "sent"], description: "Application submitted", group: "applied" },
-  { id: "responded", label: "Responded", aliases: ["respondido"], description: "Company has responded (not yet interview)", group: "responded" },
-  { id: "interview", label: "Interview", aliases: ["entrevista"], description: "Active interview process", group: "interview" },
-  { id: "offer", label: "Offer", aliases: ["oferta"], description: "Offer received", group: "offer" },
-  { id: "rejected", label: "Rejected", aliases: ["rechazado", "rechazada"], description: "Rejected by company", group: "rejected" },
-  { id: "discarded", label: "Discarded", aliases: ["descartado", "descartada", "cerrada", "cancelada"], description: "Discarded by candidate or offer closed", group: "discarded" },
-  { id: "skip", label: "SKIP", aliases: ["no_aplicar", "no aplicar", "skip", "monitor"], description: "Doesn't fit, don't apply", group: "skip" },
-  { id: "hired", label: "Hired", aliases: ["contratado", "contratada", "hired", "accepted", "accept"], description: "Offer accepted, job landed!", group: "hired" },
-];
-
-// Forward edges + the rest of the document, mirrored for the unreadable-file path only.
-const FALLBACK_TRANSITIONS: Record<string, string[]> = {
-  evaluated: ["applied", "responded", "rejected", "discarded", "skip"],
-  applied: ["responded", "interview", "rejected", "discarded", "skip"],
-  responded: ["interview", "rejected", "discarded", "skip"],
-  interview: ["offer", "rejected", "discarded", "hired"],
-  offer: ["hired", "rejected", "discarded"],
-  rejected: [],
-  discarded: [],
-  skip: ["evaluated", "discarded"],
-  hired: [],
-};
+// Last-resort copy of templates/states.yml for the unreadable-file path only. It is generated
+// into lib/core/state-model.ts by gen-web-states.mjs (a stale copy fails --check and the tests),
+// so there is no hand-kept list to drift.
+const FALLBACK: CanonicalState[] = REGISTRY_FALLBACK_DOC.states.map((s) => ({
+  id: s.id,
+  label: s.label,
+  aliases: [...s.aliases],
+  description: s.description,
+  group: s.dashboard_group,
+}));
 
 let cache: CanonicalState[] | null = null;
 let machineCache: StateMachineView | null = null;
@@ -61,7 +47,7 @@ export function readMachine(): StateMachineView {
   } catch {
     /* fall through to fallback */
   }
-  return (machineCache = machineFromDoc({ states: FALLBACK, transitions: FALLBACK_TRANSITIONS })!);
+  return (machineCache = machineFromDoc(REGISTRY_FALLBACK_DOC)!);
 }
 
 export function readCanonicalStates(): CanonicalState[] {

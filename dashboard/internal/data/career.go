@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -503,7 +504,9 @@ func ComputeMetrics(apps []model.CareerApplication) model.PipelineMetrics {
 }
 
 // NormalizeStatus normalizes raw status text to a canonical form.
-// Aliases match states.yml -- keep in sync with jobber/states.yml
+// Canonical ids are the generated State<Id> constants (states_gen.go). The alias matching below
+// (substring, Turkish, legacy spellings) is hand-written on purpose and pinned to the corpus by
+// TestNormalizeStatusMatchesCorpus and to the registry by TestNormalizeStatusAgreesWithRegistry.
 func NormalizeStatus(raw string) string {
 	// Strip markdown bold and trailing dates
 	s := strings.ReplaceAll(raw, "**", "")
@@ -515,25 +518,25 @@ func NormalizeStatus(raw string) string {
 
 	switch {
 	// Most restrictive first — accepts English, Spanish, and Turkish
-	case s == "hired" || s == "contratado" || s == "contratada" || s == "accepted" || s == "accept" || s == "kabul edildi" || s == "kabul_edildi" || s == "işe alındı" || s == "ise alindi":
-		return "hired"
-	case strings.Contains(s, "no aplicar") || strings.Contains(s, "no_aplicar") || s == "skip" || s == "monitor" || strings.Contains(s, "geo blocker") || strings.Contains(s, "uygun değil") || strings.Contains(s, "uygun_değil") || strings.Contains(s, "uygun degil") || strings.Contains(s, "uygun_degil"):
-		return "skip"
-	case strings.Contains(s, "interview") || strings.Contains(s, "entrevista") || strings.Contains(s, "mülakat") || strings.Contains(s, "mulakat"):
-		return "interview"
-	case s == "offer" || strings.Contains(s, "oferta") || strings.Contains(s, "teklif"):
-		return "offer"
-	case strings.Contains(s, "responded") || strings.Contains(s, "respondido") || strings.Contains(s, "yanıt verildi") || strings.Contains(s, "yanıt_verildi") || strings.Contains(s, "yanit verildi") || strings.Contains(s, "yanit_verildi"):
-		return "responded"
-	case strings.Contains(s, "applied") || strings.Contains(s, "aplicado") || s == "enviada" || s == "aplicada" || s == "sent" || strings.Contains(s, "başvuruldu") || strings.Contains(s, "basvuruldu"):
-		return "applied"
-	case strings.Contains(s, "rejected") || strings.Contains(s, "rechazado") || s == "rechazada" || strings.Contains(s, "reddedildi"):
-		return "rejected"
-	case strings.Contains(s, "discarded") || strings.Contains(s, "descartado") || s == "descartada" || s == "cerrada" || s == "cancelada" ||
+	case s == StateHired || s == "contratado" || s == "contratada" || s == "accepted" || s == "accept" || s == "kabul edildi" || s == "kabul_edildi" || s == "işe alındı" || s == "ise alindi":
+		return StateHired
+	case strings.Contains(s, "no aplicar") || strings.Contains(s, "no_aplicar") || s == StateSkip || s == "monitor" || strings.Contains(s, "geo blocker") || strings.Contains(s, "uygun değil") || strings.Contains(s, "uygun_değil") || strings.Contains(s, "uygun degil") || strings.Contains(s, "uygun_degil"):
+		return StateSkip
+	case strings.Contains(s, StateInterview) || strings.Contains(s, "entrevista") || strings.Contains(s, "mülakat") || strings.Contains(s, "mulakat"):
+		return StateInterview
+	case s == StateOffer || strings.Contains(s, "oferta") || strings.Contains(s, "teklif"):
+		return StateOffer
+	case strings.Contains(s, StateResponded) || strings.Contains(s, "respondido") || strings.Contains(s, "yanıt verildi") || strings.Contains(s, "yanıt_verildi") || strings.Contains(s, "yanit verildi") || strings.Contains(s, "yanit_verildi"):
+		return StateResponded
+	case strings.Contains(s, StateApplied) || strings.Contains(s, "aplicado") || s == "enviada" || s == "aplicada" || s == "sent" || strings.Contains(s, "başvuruldu") || strings.Contains(s, "basvuruldu"):
+		return StateApplied
+	case strings.Contains(s, StateRejected) || strings.Contains(s, "rechazado") || s == "rechazada" || strings.Contains(s, "reddedildi"):
+		return StateRejected
+	case strings.Contains(s, StateDiscarded) || strings.Contains(s, "descartado") || s == "descartada" || s == "cerrada" || s == "cancelada" ||
 		strings.HasPrefix(s, "duplicado") || strings.HasPrefix(s, "dup") || strings.Contains(s, "iptal edildi") || strings.Contains(s, "iptal_edildi") || strings.Contains(s, "ıptal edildi") || strings.Contains(s, "ıptal_edildi"):
-		return "discarded"
-	case strings.Contains(s, "evaluated") || strings.Contains(s, "evaluada") || s == "condicional" || s == "hold" || s == "evaluar" || s == "verificar" || strings.Contains(s, "değerlendirildi") || strings.Contains(s, "degerlendirildi"):
-		return "evaluated"
+		return StateDiscarded
+	case strings.Contains(s, StateEvaluated) || strings.Contains(s, "evaluada") || s == "condicional" || s == "hold" || s == "evaluar" || s == "verificar" || strings.Contains(s, "değerlendirildi") || strings.Contains(s, "degerlendirildi"):
+		return StateEvaluated
 	default:
 		return s
 	}
@@ -673,11 +676,11 @@ func cleanTableCell(s string) string {
 	return strings.TrimSpace(s)
 }
 
-// priorityOrder is the dashboard's sort order for grouped view (first = shown first).
-// It is a UI choice, not a registry fact; Hired is deliberately absent and sorts last
-// via the default (see StatusPriority). TestPriorityOrderCoversRegistry pins it to the
-// registry, so a new state fails there until it is placed here.
-var priorityOrder = []string{"interview", "offer", "responded", "applied", "evaluated", "skip", "rejected", "discarded"}
+// priorityOrder is the dashboard's sort order for grouped view (first = shown first): the
+// dashboard_priority group of templates/states.yml. Hired is deliberately absent and sorts last
+// via the default (see StatusPriority). TestPriorityOrderCoversRegistry fails when a new state
+// is added to the registry without being placed in that group.
+var priorityOrder = GroupDashboardPriority
 
 // PriorityOrder returns a copy of the grouped-view sort order (everything but hired).
 func PriorityOrder() []string {
@@ -688,7 +691,7 @@ func PriorityOrder() []string {
 // no longer in play (skip, rejected, discarded). Hired is terminal in the registry but
 // deliberately not closed here: a hire is a live success, not a dropped lead.
 func IsClosedStatus(norm string) bool {
-	return norm == "skip" || norm == "rejected" || norm == "discarded"
+	return slices.Contains(GroupClosed, norm)
 }
 
 // StatusPriority returns the sort priority for a status (lower = higher priority).

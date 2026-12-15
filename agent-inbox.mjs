@@ -30,8 +30,19 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, rmSync 
 import { dirname, basename, join } from 'path';
 import { randomUUID } from 'crypto';
 import { acquireLockSync } from './lib/file-lock.mjs';
+import { loadMachine } from './lib/state-machine.mjs';
+import { stateAlias } from './lib/machine-vocab.mjs';
 
 const PATH = process.env.JOBBER_INBOX || 'data/agent-inbox.md';
+
+// Checkbox markers come from the agent-inbox machine (Phase 4.5): `[ ]` pending, `[x]` resolved.
+const INBOX_MACHINE = loadMachine('agent-inbox');
+const PENDING_BOX = stateAlias(INBOX_MACHINE, 'pending');
+const RESOLVED_BOX = stateAlias(INBOX_MACHINE, 'resolved');
+const boxMark = (box) => box.slice(1, -1); // `[x]` -> `x`
+const RESOLVED_MARK = boxMark(RESOLVED_BOX);
+// The parser also accepts the upper-case mark, as it always has.
+const ITEM_RE = new RegExp(`^- \\[([${boxMark(PENDING_BOX)}${RESOLVED_MARK}${RESOLVED_MARK.toUpperCase()}])\\]\\s*(.*)$`);
 
 // --capabilities contract (T4): machine-readable flag list for
 // validate-mode-invocations.mjs — exits 0 with JSON, no inbox operations.
@@ -111,8 +122,8 @@ function parseItems() {
   if (!existsSync(PATH)) return [];
   const items = [];
   readFileSync(PATH, 'utf8').split('\n').forEach((line, i) => {
-    const m = /^- \[([ xX])\]\s*(.*)$/.exec(line.trim());
-    if (m) items.push({ line: i, done: m[1].toLowerCase() === 'x', text: m[2] });
+    const m = ITEM_RE.exec(line.trim());
+    if (m) items.push({ line: i, done: m[1].toLowerCase() === RESOLVED_MARK, text: m[2] });
   });
   return items;
 }
@@ -130,7 +141,7 @@ function add() {
   locked(() => {
     ensureFile();
     const body = readFileSync(PATH, 'utf8').replace(/\s+$/, '');
-    writeAtomic(`${body}\n- [ ] ${stamp()} — ${text}\n`);
+    writeAtomic(`${body}\n- ${PENDING_BOX} ${stamp()} — ${text}\n`);
   });
   process.stdout.write(`Queued: ${text}\n`);
 }
@@ -140,7 +151,7 @@ function list() {
   const items = parseItems().filter((it) => all || !it.done);
   if (!items.length) return process.stdout.write(all ? 'Inbox is empty.\n' : 'No pending items.\n');
   items.forEach((it, n) => {
-    process.stdout.write(`${String(n + 1).padStart(2)}. [${it.done ? 'x' : ' '}] ${it.text}\n`);
+    process.stdout.write(`${String(n + 1).padStart(2)}. ${it.done ? RESOLVED_BOX : PENDING_BOX} ${it.text}\n`);
   });
 }
 
@@ -154,7 +165,7 @@ function resolve() {
     const target = pending[n - 1];
     if (!target) return { err: `no pending item #${n} (${pending.length} pending)` };
     const lines = readFileSync(PATH, 'utf8').split('\n');
-    let updated = lines[target.line].replace('[ ]', '[x]');
+    let updated = lines[target.line].replace(PENDING_BOX, RESOLVED_BOX);
     if (result && !/→ result:/.test(updated)) updated += ` → result: ${result}`;
     lines[target.line] = updated;
     writeAtomic(lines.join('\n'));

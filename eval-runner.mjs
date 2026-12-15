@@ -21,6 +21,8 @@
  */
 
 import { existsSync, readFileSync } from 'fs';
+import { loadMachine } from './lib/state-machine.mjs';
+import { stateId } from './lib/machine-vocab.mjs';
 
 /**
  * Read a file and return its trimmed contents, or a placeholder when missing.
@@ -38,6 +40,9 @@ export function readContextFile(path, label) {
   return readFileSync(path, 'utf-8').trim();
 }
 
+// "No tier assessed" value written to reports: the legitimacy-tier machine's `unconfirmed` id (D13: one spelling).
+const LEGITIMACY_UNCONFIRMED = stateId(loadMachine('legitimacy-tier'), 'unconfirmed');
+
 /**
  * Parse the ---SCORE_SUMMARY--- block from an evaluation response.
  *
@@ -49,7 +54,7 @@ export function readContextFile(path, label) {
  * @returns {{company: string, role: string, score: string, archetype: string, legitimacy: string}}
  */
 export function parseScoreSummary(text) {
-  const fallback = { company: 'unknown', role: 'unknown', score: '?', archetype: 'unknown', legitimacy: 'unconfirmed' };
+  const fallback = { company: 'unknown', role: 'unknown', score: '?', archetype: 'unknown', legitimacy: LEGITIMACY_UNCONFIRMED };
   const match = text.match(/---SCORE_SUMMARY---\s*([\s\S]*?)---END_SUMMARY---/);
   if (!match) return fallback;
   const block = match[1];
@@ -64,7 +69,7 @@ export function parseScoreSummary(text) {
     role: extract('ROLE'),
     score: extract('SCORE'),
     archetype: extract('ARCHETYPE'),
-    legitimacy: extract('LEGITIMACY', 'unconfirmed'),
+    legitimacy: extract('LEGITIMACY', LEGITIMACY_UNCONFIRMED),
   };
 }
 

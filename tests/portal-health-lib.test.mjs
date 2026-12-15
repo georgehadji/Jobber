@@ -63,4 +63,18 @@ for (const f of ['scan.mjs', 'stats.mjs']) {
   const src = strip(readFileSync(join(ROOT, f), 'utf-8'));
   eq(`${f} does not re-inline the neutral-status test`, /===\s*'rate_limited'|==\s*'rate_limited'/.test(src), false);
 }
-eq('control: the stripped lib source DOES contain it (so the pattern can match)', /===\s*'rate_limited'/.test(strip(readFileSync(join(ROOT, 'lib', 'portal-health.mjs'), 'utf-8'))), true);
+eq('control: the pattern matches an inlined test (so the absence checks above can fail)', /===\s*'rate_limited'/.test("if (r.status === 'rate_limited') continue;"), true);
+eq('lib/portal-health.mjs no longer hard-codes the status vocabulary either (derived from the registry)', /'(rate_limited|reachable|empty)'/.test(strip(readFileSync(join(ROOT, 'lib', 'portal-health.mjs'), 'utf-8'))), false);
+
+// ── 5. the classification is derived from the registry (templates/machines/portal-health.yml) ──────────
+{
+  const CLASS_TO_EFFECT = { healthy: 'reset', neutral: 'skip', failure: 'count' };
+  const classOf = (id) => Object.keys(CLASS_TO_EFFECT).filter((c) => (machine.groups[c] ?? []).includes(id));
+  const declared = machine.states.filter((s) => classOf(s.id).length > 0);
+  eq('control: the registry classifies 8 states, each in exactly one class (every written state; `unprobed` has none)',
+    [declared.length, declared.every((s) => classOf(s.id).length === 1), classOf('unprobed')], [8, true, []]);
+  eq('healthEffect(id) == the effect of the state\'s declared class, for every classified state',
+    declared.filter((s) => healthEffect(s.id) !== CLASS_TO_EFFECT[classOf(s.id)[0]]).map((s) => s.id), []);
+  eq('the three classes are all in use (a constant table could not satisfy this)', Object.keys(CLASS_TO_EFFECT).map((c) => (machine.groups[c] ?? []).length > 0), [true, true, true]);
+  eq('aliases and `unprobed` are NOT canonicalized: live/healthy/match/skipped still count as failures (pinned today-behaviour)', ['live', 'healthy', 'match', 'skipped', 'unprobed'].map(healthEffect), ['count', 'count', 'count', 'count', 'count']);
+}

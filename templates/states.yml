@@ -72,7 +72,7 @@ states:
 # validating. Live states stay free-form in both directions: a backward move
 # such as Applied → Evaluated is a normal ledger CORRECTION (status-log.tsv
 # records it, funnel-velocity.mjs treats it as a correction, not a fresh event)
-# and is not gated. The Go dashboard does not parse this file at runtime: ids, labels, terminal flags and edges are generated into dashboard/internal/data/states_gen.go (node gen-go-states.mjs; tests/go-states.test.mjs fails when stale). Its NormalizeStatus alias matching stays hand-written and is pinned to the corpus by a Go test.
+# and is not gated. The Go dashboard does not parse this file at runtime: ids, labels, terminal flags and edges are generated into dashboard/internal/data/states_gen.go (node gen-go-states.mjs; tests/go-states.test.mjs fails when stale). Its NormalizeStatus alias matching stays hand-written (pinned to the corpus by a Go test) but spells every canonical id through the generated State<Id> constants; groups: below become Group<Name> slices. The web compiles in STATE_ID and a fallback copy the same way (node gen-web-states.mjs).
 transitions:
   evaluated: [applied, responded, rejected, discarded, skip]
   applied:   [responded, interview, rejected, discarded, skip]
@@ -83,3 +83,37 @@ transitions:
   discarded: []
   skip:      [evaluated, discarded]
   hired:     []
+
+# Semantic subsets of the states above, declared once (STATE-MACHINES-PLAN Phase 4).
+# Each group is an ORDERED list of state ids; order matters where a script prints it
+# (funnel). Scripts read them via groupIds()/groupLabels() in lib/state-machine.mjs
+# instead of hard-coding label lists; an unknown id fails schema validation.
+groups:
+  # Print/display order of every status bucket (stats byStatus, analyze-patterns funnel).
+  funnel: [evaluated, applied, responded, interview, offer, hired, rejected, discarded, skip]
+  # Was submitted at some point (drops never-applied evaluated and self-filtered skip).
+  submitted: [applied, responded, interview, offer, hired, rejected, discarded]
+  # Advanced past screening; a bare applied does NOT count.
+  advanced: [responded, interview, offer, hired]
+  # In-flight applications (hired is terminal success, evaluated is only a candidate).
+  active: [applied, responded, interview, offer]
+  # Jobs the user actually pursued (also the "ever applied" funnel base).
+  pursued: [applied, responded, interview, offer, hired, rejected]
+  # The company answered; a rejection IS an answer.
+  answered: [responded, interview, offer, rejected]
+  # Reached interview stage or beyond (stats everInterview).
+  reached_interview: [interview, offer, hired]
+  # Reached offer stage or beyond (stats everOffer).
+  reached_offer: [offer, hired]
+  # Follow-up cadence applies to these.
+  followup_actionable: [applied, responded, interview]
+  # Waiting for a reply, so eligible to be sunset when it goes quiet.
+  awaiting_reply: [applied, responded]
+  # Go dashboard grouped-view sort order, first = shown first (hired deliberately absent: it sorts last).
+  dashboard_priority: [interview, offer, responded, applied, evaluated, skip, rejected, discarded]
+  # The dashboard counts these as no longer in play (hired is terminal but a live success, so not closed).
+  closed: [skip, rejected, discarded]
+  # analyze-patterns outcome classes (disjoint; evaluated is in none, so it stays 'pending').
+  outcome_positive: [applied, responded, interview, offer, hired]
+  outcome_negative: [rejected, discarded]
+  outcome_self_filtered: [skip]

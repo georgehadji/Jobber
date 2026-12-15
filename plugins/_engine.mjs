@@ -28,7 +28,7 @@ import { existsSync, readdirSync, readFileSync, realpathSync } from 'fs';
 import path from 'path';
 import { pathToFileURL } from 'url';
 import { resolveAndValidate } from './_net.mjs';
-import { readLock, readLockStrict, writeLockEntry, diffPlugin, hashPluginTree, consentSurface } from './_lock.mjs';
+import { readLock, readLockStrict, writeLockEntry, diffPlugin, hashPluginTree, consentSurface, lockPath } from './_lock.mjs';
 import { loadRegistry } from './_registry.mjs';
 import { PROVIDERS } from '../lib/llm-providers.mjs';
 
@@ -549,10 +549,45 @@ function pluginSource(manifest, root) {
  * unrecognised diff status all refuse to load.
  * `deps` is a test seam (inject a diff result or a failing lock write); production passes nothing.
  */
+/** The lock entry recorded when a plugin is pinned without an explicit consent step. */
+function pinEntry(manifest, root) {
+  const tree = hashPluginTree(manifest.dir);
+  return {
+    source: pluginSource(manifest, root), version: manifest.version || '0.0.0',
+    integrity: tree.integrity, files: tree.files, consent: consentSurface(manifest),
+  };
+}
+
+/**
+ * Pre-lock grandfathering, decided ONCE for the whole install. On an install with no plugins.lock
+ * at all (it predates the lock), pin every plugin config/plugins.yml has switched on, of every
+ * hook kind, in one pass. Without this the first pin of any plugin creates plugins.lock, and every
+ * other hand-enabled plugin would then read as "never consented to" (lockGate refuses it).
+ * Callers: loadPlugins, mergeProviderPlugins, and plugins.mjs before a command that writes the lock.
+ * No-op once plugins.lock exists. A failed pin is reported, never silent (that plugin then needs
+ * `node plugins.mjs trust <id>`). Returns the pinned ids. `deps` is a test seam.
+ */
+export function grandfatherPreLockInstall(root, cfg, deps = {}) {
+  if (existsSync(lockPath(root))) return [];
+  const write = deps.write ?? writeLockEntry;
+  const manifests = deps.manifests ?? discoverPlugins(pluginRoots(root), resolveSuccessorIds(root));
+  const pinned = [];
+  for (const manifest of manifests) {
+    if (cfg?.plugins?.[manifest.id]?.enabled !== true) continue;
+    try { write(root, manifest.id, pinEntry(manifest, root)); pinned.push(manifest.id); }
+    catch (err) { console.warn(`⚠️  ${manifest.id}: could not pin it into plugins.lock (${err.message}); run \`node plugins.mjs trust ${manifest.id}\` to pin it`); }
+  }
+  return pinned;
+}
+
 export function lockGate(manifest, root, deps = {}) {
   const diff = deps.diff ?? diffPlugin;
   const write = deps.write ?? writeLockEntry;
   const source = pluginSource(manifest, root);
+  // Read before readLockStrict, which returns an empty lock for a missing file: "no lock file
+  // at all" (an install from before plugins.lock existed) is the only grandfathering case. The
+  // loaders run grandfatherPreLockInstall first, so this branch is only reached by direct callers.
+  const lockFileExists = existsSync(lockPath(root));
   let lock;
   // Fail closed: an unreadable lock must not read as "nothing pinned" (that would auto-re-pin and load everything).
   try { lock = readLockStrict(root); } catch (err) { warnSkip(manifest.id, err.message); return { load: false }; }
@@ -563,16 +598,20 @@ export function lockGate(manifest, root, deps = {}) {
 
   const repin = () => {
     try {
-      const tree = hashPluginTree(manifest.dir);
-      write(root, manifest.id, {
-        source, version: manifest.version || '0.0.0',
-        integrity: tree.integrity, files: tree.files, consent: consentSurface(manifest),
-      });
+      write(root, manifest.id, pinEntry(manifest, root));
     } catch (err) { console.warn(`⚠️  ${manifest.id}: could not re-pin plugins.lock (${err.message}) — loading anyway; run \`node plugins.mjs trust ${manifest.id}\` to pin it`); } // load is not blocked, but the failure is never silent
   };
 
   switch (d.status) {
-    case 'unpinned': repin(); return { load: true };            // grandfathered hand-enable → pin so future tampering is caught
+    case 'unpinned':
+      // Bundled plugins are reviewed in-tree, and an install with no plugins.lock at all predates
+      // the lock: pin on first load so future tampering is caught. A NON-bundled plugin that is
+      // enabled while a lock exists but has no entry of its own was never consented to (a hand
+      // edit of config/plugins.yml, or a lost entry): refuse until the user sees its capability
+      // card (docs/AUDIT-FIX-PLAN.md:313, STATE-MACHINES-PLAN 3.7).
+      if (source === 'bundled' || !lockFileExists) { repin(); return { load: true }; }
+      warnSkip(manifest.id, `enabled but never consented to (no entry in plugins.lock). Review its capabilities, then \`node plugins.mjs enable ${manifest.id} --confirm\``);
+      return { load: false };
     case 'match': return { load: true };
     case 'legit-update':
       // `version` is author-controlled, so a bump alone proves nothing for code that is not
@@ -601,6 +640,7 @@ export function lockGate(manifest, root, deps = {}) {
 
 export async function loadPlugins(kind, { root, dryRun = false }) {
   const cfg = await loadPluginConfig(root);
+  grandfatherPreLockInstall(root, cfg);
   const manifests = discoverPlugins(pluginRoots(root), resolveSuccessorIds(root)).filter(m => m.hooks.includes(kind));
   const out = [];
   for (const manifest of manifests) {
@@ -704,6 +744,7 @@ export async function mergeProviderPlugins(providersMap, { root }) {
   // untouched — fail-open is enforced structurally here, not just emergently.
   try {
     const cfg = await loadPluginConfig(root);
+    grandfatherPreLockInstall(root, cfg);
     const providerManifests = discoverPlugins(pluginRoots(root), resolveSuccessorIds(root)).filter(m => m.hooks.includes('provider'));
     if (providerManifests.length === 0) return;
 

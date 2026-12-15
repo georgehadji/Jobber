@@ -9,7 +9,8 @@
 //      `a | b | c` union or shell pattern (the labels come from templates/states.yml);
 //   2. a file that no machine lists under `writers:` writes a machine's persisted file
 //      (data/applications.md, data/status-log.tsv, batch/batch-state.tsv, ...);
-//   3. a generated block is stale (gen-machine-docs.mjs --check, batch/gen-states.mjs --check);
+//   3. a generated block is stale (gen-machine-docs.mjs, batch/gen-states.mjs, gen-go-states.mjs,
+//      gen-web-states.mjs, each with --check);
 //   4. (delegated) web / Go / root-script lists vs the registry — see "Rule 4" below.
 // Rules 1 and 2 have a checked-in allowlist (tests/fixtures/state-literal-allowlist.json) seeded
 // with today's sites. It may only shrink: a NEW site fails, and so does a STALE entry that no
@@ -275,6 +276,12 @@ function staleBlocks(root) {
   if (existsSync(gen) && existsSync(join(root, 'batch', 'batch-runner.sh'))) {
     const r = spawnSync(process.execPath, [gen, '--check'], { encoding: 'utf-8', timeout: 60000 });
     if (r.status !== 0) out.push({ file: 'batch/batch-runner.sh', line: 0, message: (r.stderr || r.stdout || `gen-states exited ${r.status}`).trim() });
+  }
+  // Compiled-in registry views of the Go dashboard and the web app (only where the root has them).
+  for (const [script, out_rel] of [['gen-go-states.mjs', 'dashboard/internal/data/states_gen.go'], ['gen-web-states.mjs', 'web/src/lib/core/state-model.ts']]) {
+    if (!existsSync(join(root, out_rel)) || !existsSync(join(HERE, script))) continue;
+    const r = spawnSync(process.execPath, [join(HERE, script), '--check', '--root', root], { encoding: 'utf-8', timeout: 60000 });
+    if (r.status !== 0) out.push({ file: out_rel, line: 0, message: (r.stderr || r.stdout || `${script} exited ${r.status}`).trim() });
   }
   return out;
 }

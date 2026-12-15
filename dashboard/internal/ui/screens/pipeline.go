@@ -214,22 +214,17 @@ type StatusPair struct {
 	Canonical string
 }
 
-// getStatusPairs returns the status-change picker's options in their static
-// display order. When currentNormalized is non-empty and matches one of the
-// entries (compared via data.NormalizeStatus), that entry is pulled to the
-// front so the row's own current status always leads the list, with the
-// remaining options kept in their original relative order behind it.
+// getStatusPairs returns the status-change picker's options in the registry's
+// display order (the funnel group of templates/states.yml), each with its
+// localized display name and the registry label written to the tracker. When
+// currentNormalized is non-empty and matches one of the entries (compared via
+// data.NormalizeStatus), that entry is pulled to the front so the row's own
+// current status always leads the list, with the remaining options kept in
+// their original relative order behind it.
 func getStatusPairs(currentNormalized string) []StatusPair {
-	base := []StatusPair{
-		{i18n.Current.StatusEvaluated, "Evaluated"},
-		{i18n.Current.StatusApplied, "Applied"},
-		{i18n.Current.StatusResponded, "Responded"},
-		{i18n.Current.StatusInterview, "Interview"},
-		{i18n.Current.StatusOffer, "Offer"},
-		{i18n.Current.StatusHired, "Hired"},
-		{i18n.Current.StatusRejected, "Rejected"},
-		{i18n.Current.StatusDiscarded, "Discarded"},
-		{i18n.Current.StatusSkip, "Skip"},
+	base := make([]StatusPair, 0, len(data.GroupFunnel))
+	for _, id := range data.GroupFunnel {
+		base = append(base, StatusPair{i18n.Current.StatusLabel(id), data.StateLabel(id)})
 	}
 
 	if currentNormalized == "" {
@@ -2112,15 +2107,15 @@ func (m PipelineModel) scoreStyle(score float64) lipgloss.Style {
 
 func (m PipelineModel) statusColorMap() map[string]lipgloss.Color {
 	return map[string]lipgloss.Color{
-		"hired":     m.theme.Green, // terminal success — never uncoloured (default) like an unknown status
-		"interview": m.theme.Green,
-		"offer":     m.theme.Green,
-		"applied":   m.theme.Sky,
-		"responded": m.theme.Blue,
-		"evaluated": m.theme.Text,
-		"skip":      m.theme.Red,
-		"rejected":  m.theme.Subtext,
-		"discarded": m.theme.Subtext,
+		data.StateHired:     m.theme.Green, // terminal success — never uncoloured (default) like an unknown status
+		data.StateInterview: m.theme.Green,
+		data.StateOffer:     m.theme.Green,
+		data.StateApplied:   m.theme.Sky,
+		data.StateResponded: m.theme.Blue,
+		data.StateEvaluated: m.theme.Text,
+		data.StateSkip:      m.theme.Red,
+		data.StateRejected:  m.theme.Subtext,
+		data.StateDiscarded: m.theme.Subtext,
 	}
 }
 

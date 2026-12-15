@@ -6,37 +6,8 @@
     "A stale entry (matches nothing) fails the validator."
   ],
   "rule1": {
-    "analyze-patterns.mjs": [
-      "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip",
-      "applied,discarded,hired,interview,offer,rejected,responded",
-      "applied,hired,interview,offer,responded",
-      "hired,interview,offer,responded"
-    ],
-    "company-history.mjs": [
-      "interview,offer,rejected,responded",
-      "interview,offer,rejected,responded"
-    ],
-    "dashboard/internal/data/career.go": [
-      "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip",
-      "applied,discarded,evaluated,interview,offer,rejected,responded,skip",
-      "discarded,rejected,skip"
-    ],
-    "dashboard/internal/i18n/catalog.go": [
-      "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip"
-    ],
-    "dashboard/internal/ui/screens/pipeline.go": [
-      "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip"
-    ],
     "dedup-tracker.mjs": [
       "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip"
-    ],
-    "followup-cadence.mjs": [
-      "applied,interview,responded"
-    ],
-    "stats.mjs": [
-      "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip",
-      "applied,hired,interview,offer,rejected,responded",
-      "applied,interview,offer,responded"
     ],
     "test-all.mjs": [
       "applied,discarded,evaluated,interview,offer,rejected"
@@ -65,16 +36,6 @@
     ],
     "tests/tracker-writer-transaction-lock.test.mjs": [
       "applied,evaluated,interview"
-    ],
-    "web/src/lib/core/state-model.ts": [
-      "discarded,evaluated,responded"
-    ],
-    "web/src/lib/core/states.ts": [
-      "applied,discarded,rejected,responded,skip",
-      "discarded,hired,offer,rejected",
-      "discarded,hired,rejected",
-      "discarded,interview,rejected,responded,skip",
-      "discarded,interview,rejected,skip"
     ],
     "web/test-state-model.mjs": [
       "applied,discarded,evaluated,hired,interview,offer,rejected,responded,skip",
