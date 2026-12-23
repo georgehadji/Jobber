@@ -23,6 +23,7 @@ import * as yaml from 'js-yaml';
 import {
   PROVIDERS, defaultModelFor, baseUrlFor, apiKeyFor, requestTimeoutMsFor,
 } from './lib/llm-providers.mjs';
+import { cleanPosting } from './posting-guard.mjs';
 
 try {
   const { config } = await import('dotenv');
@@ -114,7 +115,7 @@ if (!existsSync(reportPath)) {
   process.exit(1);
 }
 
-const jdText = readFileSync(jdPath, 'utf-8').trim();
+const jdText = cleanPosting(readFileSync(jdPath, 'utf-8')).trim();
 const reportText = readFileSync(reportPath, 'utf-8').trim();
 
 // Attempt to parse company slug and candidate name

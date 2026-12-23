@@ -57,6 +57,18 @@ function seenFor(paths, policy = {}) {
   });
 }
 
+{
+  const k = (title) => companyRoleDedupKey('Acme', title);
+  const distinct = ['Μηχανικός Λογισμικού', 'Λογιστής', 'データエンジニア', '営業', 'C++ Developer', 'C# Developer', 'C Developer', 'डेटा', 'डाटा'];
+  const keys = distinct.map(k);
+  if (new Set(keys).size === distinct.length) pass('non-Latin titles and C / C++ / C# each keep their own key');
+  else fail(`distinct titles share a key: ${JSON.stringify(keys)}`);
+  const same = [['ΜΗΧΑΝΙΚΟΣ ΛΟΓΙΣΜΙΚΟΥ', 'Μηχανικός Λογισμικού'], ['Ingénieur Données', 'Inge\u0301nieur Donnees'], ['Engineer, Platform', 'Engineer — Platform']];
+  const split = same.filter(([a, b]) => k(a) !== k(b));
+  if (split.length === 0) pass('case, accents and punctuation still collapse to one key');
+  else fail(`same title split into two keys: ${JSON.stringify(split)}`);
+}
+
 const KEY = companyRoleDedupKey('Anduril', 'Strategic Finance');
 
 // ── 1. The cross-run leak ───────────────────────────────────────────────────

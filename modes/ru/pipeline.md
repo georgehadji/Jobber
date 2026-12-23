@@ -1,6 +1,6 @@
 # Режим: pipeline — Очередь URL (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 Обрабатывает URL вакансий из `data/pipeline.md`. Пользователь добавляет URL когда угодно, затем запускает `/jobber pipeline` для обработки.
 
@@ -36,7 +36,7 @@
 ## Определение JD из URL
 
 1. **Playwright (предпочтительно):** `browser_navigate` + `browser_snapshot`. Работает со всеми SPA.
-   - **Опционально — CLI-экстрактор (`scan.extractor: cli` в `config/profile.yml`):** вместо этого запустите `node browser-extract.mjs <url>` (`--mode jd`) — компактный `{ "url", "title", "text" }`, меньше токенов (зависит от портала). При ошибке или отсутствии **молча** откатывайтесь на `browser_navigate` + `browser_snapshot`.
+   - **Опционально — CLI-экстрактор (`scan.extractor: cli` в `config/profile.yml`):** вместо этого запустите `node browser-extract.mjs <url>` (`--mode jd`) — компактный `{ "url", "title", "text", "warnings"? }`, меньше токенов (зависит от портала). При ошибке или отсутствии **молча** откатывайтесь на `browser_navigate` + `browser_snapshot`. Покажите пользователю все `warnings`.
 2. **WebFetch (fallback):** Для статических страниц.
 3. **WebSearch (последний ресурс):** Поиск на вторичных порталах.
 

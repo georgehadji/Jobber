@@ -29,7 +29,7 @@ export async function GET(req: Request) {
   const toOffer = (c: string[]): DiscoveredOffer | null => {
     const [url, firstSeen, portal, title, company, status, location] = c;
     if (!url || !/^https?:\/\//i.test(url)) return null;
-    if (status && /skipped|expired/i.test(status)) return null;
+    if (status && /skipped|expired|unreachable/i.test(status)) return null;
     if (company && evaluated.has(norm(company))) return null;
     return {
       url,

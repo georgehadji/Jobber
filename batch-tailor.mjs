@@ -82,6 +82,10 @@ for (let i = 0; i < toProcess.length; i++) {
   const claudeArgs = [
     '-p',
     '--dangerously-skip-permissions',
+    // This worker opens the posting too: same limits as batch/batch-runner.sh.
+    '--strict-mcp-config',
+    '--disallowedTools',
+    'Bash(curl *),Bash(wget *),Bash(ssh *),Bash(scp *),Bash(sftp *),Bash(rsync *),Bash(nc *),PowerShell',
     '--append-system-prompt-file',
     'modes/pdf.md',
     prompt

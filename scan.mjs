@@ -917,6 +917,8 @@ export function shouldDedupScanHistoryRow({ firstSeen, status = SCAN_STATUS.ADDE
     const cooldownUntil = parts[parts.length - 1];
     return today < cooldownUntil;
   }
+  // One failed fetch proves nothing; seenUrlsFromHistory gives up after several.
+  if (status === SCAN_STATUS.UNREACHABLE) return false;
   if (status !== SCAN_STATUS.ADDED) return true;
   if (recheckAfterDays == null) return true;
   const ageDays = daysBetweenIsoDates(firstSeen, today);
@@ -988,20 +990,47 @@ export function normalizeUrlForDedup(url) {
   return parsed.toString();
 }
 
-export function loadSeenUrls(policy = {}) {
-  const seen = new Set();
-  let recheckEligible = 0;
+// A posting that could not be opened is retried until it has failed this many
+// times in a row over at least this many days, then treated as seen (modes/scan.md 7.5).
+const UNREACHABLE_MAX_ATTEMPTS = 3;
+const UNREACHABLE_MIN_SPAN_DAYS = 2;
 
-  // scan-history.tsv
-  if (existsSync(SCAN_HISTORY_PATH)) {
-    const lines = readFileSync(SCAN_HISTORY_PATH, 'utf-8').split('\n');
-    for (const line of lines.slice(1)) { // skip header
-      const [url, firstSeen, , , , status = SCAN_STATUS.ADDED] = line.split('\t');
-      if (!url) continue;
-      if (shouldDedupScanHistoryRow({ firstSeen, status }, policy)) seen.add(normalizeUrlForDedup(url));
-      else recheckEligible++;
+/**
+ * URLs in scan-history.tsv text that a scan must not surface again.
+ *
+ * @param {string} text - Raw data/scan-history.tsv content, header included.
+ * @param {{ recheckAfterDays?: number|null, today?: string }} [policy]
+ * @returns {{ seen: Set<string>, recheckEligible: number }} Keys are normalizeUrlForDedup() output.
+ */
+export function seenUrlsFromHistory(text, policy = {}) {
+  const seen = new Set();
+  const failedDates = new Map();
+  let recheckEligible = 0;
+  for (const line of text.split(/\r?\n/).slice(1)) { // skip header
+    const [url, firstSeen, , , , status = SCAN_STATUS.ADDED] = line.split('\t');
+    if (!url) continue;
+    const key = normalizeUrlForDedup(url);
+    if (status === SCAN_STATUS.UNREACHABLE) {
+      failedDates.set(key, [...(failedDates.get(key) || []), firstSeen]);
+      continue;
     }
+    failedDates.delete(key); // rows are in append order: it opened, so older failures are over
+    if (shouldDedupScanHistoryRow({ firstSeen, status }, policy)) seen.add(key);
+    else recheckEligible++;
   }
+  for (const [key, dates] of failedDates) {
+    if (dates.length < UNREACHABLE_MAX_ATTEMPTS) continue;
+    dates.sort();
+    if (daysBetweenIsoDates(dates[0], dates[dates.length - 1]) >= UNREACHABLE_MIN_SPAN_DAYS) seen.add(key);
+  }
+  return { seen, recheckEligible };
+}
+
+export function loadSeenUrls(policy = {}) {
+  const { seen, recheckEligible } = seenUrlsFromHistory(
+    existsSync(SCAN_HISTORY_PATH) ? readFileSync(SCAN_HISTORY_PATH, 'utf-8') : '',
+    policy,
+  );
 
   // pipeline.md — extract URLs from checkbox lines
   if (existsSync(PIPELINE_PATH)) {
@@ -1257,7 +1286,14 @@ export function normalizeRoleForDedup(role) {
     if (!match || !isRoleLocationSuffix(match[1])) break;
     title = title.slice(0, match.index).trimEnd();
   }
-  return title.replace(/[^a-z0-9]+/g, ' ').trim();
+  // Letters of every script count: an ASCII-only filter reduced a whole Greek or
+  // Japanese title to '', so all such roles at one company shared a key and only
+  // the first was ever surfaced. Latin/Greek accents fold; C++ and C# stay apart.
+  return title
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')
+    .replace(/(?<=[\p{L}\p{N}])(?:\+\+|#)/gu, (s) => (s === '#' ? 'sharp' : 'plusplus'))
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
 }
 
 /**

@@ -1,6 +1,6 @@
 # Modalità: pipeline -- Inbox degli URL (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 Elabora gli URL degli annunci accumulati in `data/pipeline.md`. Il candidato aggiunge gli URL quando vuole, poi esegue `/jobber pipeline` per elaborarli tutti in una volta.
 
@@ -38,7 +38,7 @@ Elabora gli URL degli annunci accumulati in `data/pipeline.md`. Il candidato agg
 ## Rilevamento dell'annuncio dall'URL
 
 1. **Playwright (preferito):** `browser_navigate` + `browser_snapshot`. Funziona con tutte le Single Page Application (SPA).
-   - **Opzionale — estrattore CLI (`scan.extractor: cli` in `config/profile.yml`):** esegui invece `node browser-extract.mjs <url>` (`--mode jd`) — `{ "url", "title", "text" }` compatto, meno token (dipende dal portale). **Ripiega in silenzio** su `browser_navigate` + `browser_snapshot` in caso di errore o assenza.
+   - **Opzionale — estrattore CLI (`scan.extractor: cli` in `config/profile.yml`):** esegui invece `node browser-extract.mjs <url>` (`--mode jd`) — `{ "url", "title", "text", "warnings"? }` compatto, meno token (dipende dal portale). **Ripiega in silenzio** su `browser_navigate` + `browser_snapshot` in caso di errore o assenza. Mostra all'utente eventuali `warnings`.
 2. **WebFetch (fallback):** Per le pagine statiche o quando Playwright non è disponibile.
 3. **WebSearch (ultima risorsa):** Per cercare su portali secondari che indicizzano l'annuncio.
 

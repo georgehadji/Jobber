@@ -28,6 +28,7 @@ import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { outputLanguageInstruction, parseOutputLanguage } from './profile-language.mjs';
 import { readContextFile, parseScoreSummary, slugifyCompany } from './eval-runner.mjs';
+import { cleanPosting } from './posting-guard.mjs';
 import {
   formatReportNumber, releaseReportNumbers, reserveReportNumbers,
 } from './reserve-report-num.mjs';
@@ -139,6 +140,7 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 
+jdText = cleanPosting(jdText).trim();
 if (!jdText) {
   console.error('❌  No Job Description provided. Run with --help for usage.');
   process.exit(1);
