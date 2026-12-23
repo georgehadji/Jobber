@@ -1,12 +1,12 @@
 # Mode: pipeline -- URL Inbox (Second Brain)
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 `data/pipeline.md` में accumulated offer URLs process करता है। Candidate जब चाहे URLs add करता है और फिर एक बार में सब process करने के लिए `/jobber pipeline` run करता है।
 
 ## Workflow
 
-1. **पढ़ें** `data/pipeline.md` → "Pending" / "En attente" / "Pendientes" / "Offen" / "लंबित" section में `- [ ]` items ढूंढें
+1. **पढ़ें** `data/pipeline.md` → "Pending" / "En attente" / "Pendientes" / "Offen" / "लंबित" section में `- [ ]` items ढूंढें। पहले `node deadlines.mjs --expire --summary` चलाएँ: यह जिन पंक्तियों की `closes:` तारीख निकल चुकी है उन्हें "संसाधित" में ले जाता है और 7 दिनों में बंद होने वाली नौकरियाँ दिखाता है। पहले उन्हें प्रोसेस करें और तारीख को रिपोर्ट के `closing_date` में कॉपी करें।
 2. **हर pending URL के लिए**:
    a. `node reserve-report-num.mjs` run करके atomically अगला `REPORT_NUM` reserve करें (और report लिखने के बाद `node reserve-report-num.mjs --release <num>` run करके sentinel release करें)
    b. **Offer extract करें** Playwright से (`browser_navigate` + `browser_snapshot`) → WebFetch → WebSearch

@@ -298,6 +298,7 @@ async function main() {
             location,
             source: 'interamt',
             postedAt: pubDate ? pubDate.getTime() : undefined,
+            closesAt: parseDE(offer.deadline),
           };
 
           if (!matchesTitle(offer.title)) { seen.add(canonical.url); titleSkipped.push(canonical); continue; }

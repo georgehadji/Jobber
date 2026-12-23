@@ -1,12 +1,12 @@
 # Modalità: pipeline -- Inbox degli URL (Second Brain)
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Elabora gli URL degli annunci accumulati in `data/pipeline.md`. Il candidato aggiunge gli URL quando vuole, poi esegue `/jobber pipeline` per elaborarli tutti in una volta.
 
 ## Workflow
 
-1. **Leggere** `data/pipeline.md` -> trovare gli elementi contrassegnati come `- [ ]` nella sezione "In attesa" / "Pending" / "Pendientes" / "En attente"
+1. **Leggere** `data/pipeline.md` -> trovare gli elementi contrassegnati come `- [ ]` nella sezione "In attesa" / "Pending" / "Pendientes" / "En attente". Eseguire prima `node deadlines.mjs --expire --summary`: sposta in "Elaborati" le righe la cui data `closes:` è passata e mostra le offerte che chiudono entro 7 giorni. Elaborare prima queste e copiare la data in `closing_date` nel report.
 2. **Per ogni URL in attesa**:
    a. Riservare il prossimo `REPORT_NUM` sequenziale eseguendo `node reserve-report-num.mjs` (liberare la prenotazione con `node reserve-report-num.mjs --release <num>` una volta scritto il report)
    b. **Estrarre l'annuncio** con Playwright (`browser_navigate` + `browser_snapshot`) -> WebFetch -> WebSearch

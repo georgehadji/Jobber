@@ -38,6 +38,7 @@ import path from 'path';
 import * as yaml from 'js-yaml';
 
 import { makeHttpCtx } from './providers/_http.mjs';
+import { closingDay, isPast, localToday } from './lib/closing-date.mjs';
 import { buildTrustValidator } from './providers/_trust-validator.mjs';
 import { loadProviders, resolveProvider } from './providers/_registry.mjs';
 import { mergeProviderPlugins } from './plugins/_engine.mjs';
@@ -48,7 +49,7 @@ import { indexEmployerBoards, crossCheckEmployerBoards } from './lib/employer-bo
 import { resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
 import { normalizeCompany } from './tracker-utils.mjs';
 import { normalizeCompanyName } from './lib/company-name.mjs';
-import { appendPending } from './lib/pipeline-inbox.mjs';
+import { appendPending, parseInbox } from './lib/pipeline-inbox.mjs';
 import { withPortalHealthLock } from './portal-health-lock.mjs';
 import { SCAN_STATUS, COOLDOWN_PREFIX } from './lib/scan-history-status.mjs';
 import { computeConsecutiveFailures, computePortalSkipTargets, parsePortalHealthTsv } from './lib/portal-health.mjs';
@@ -1032,11 +1033,10 @@ export function loadSeenUrls(policy = {}) {
     policy,
   );
 
-  // pipeline.md — extract URLs from checkbox lines
+  // pipeline.md — the URL of every row: pending, error, processed and `~~expired~~`
   if (existsSync(PIPELINE_PATH)) {
-    const text = readFileSync(PIPELINE_PATH, 'utf-8');
-    for (const match of text.matchAll(/- \[[ x!]\] (https?:\/\/\S+)/g)) {
-      seen.add(normalizeUrlForDedup(match[1]));
+    for (const row of parseInbox(readFileSync(PIPELINE_PATH, 'utf-8'))) {
+      if (row.url) seen.add(normalizeUrlForDedup(row.url));
     }
   }
 
@@ -1576,9 +1576,11 @@ export function formatPipelineOffer(offer) {
   // 1/3/4/5-column contract in modes/pipeline.md intact.
   const posted = postedAtIsoDate(offer.postedAt);
   if (posted) line = `${line} | posted: ${posted}`;
+  const closes = closingDay(offer.closesAt);
+  if (closes) line = `${line} | closes: ${closes}`;
   // Labeled trust/legitimacy segment (#1743) — rides like posted:/note:, emitted
   // only when the scanner flagged the posting (score < 100). Ordered after
-  // posted:, before note:, for a stable serialization.
+  // posted: and closes:, before note:, for a stable serialization.
   const trust = formatTrustSegment(offer);
   if (trust) line = `${line} | ${trust}`;
   // Labeled external posting-history segment — after trust:, before note:.
@@ -2196,6 +2198,8 @@ async function main() {
   let totalFilteredLocation = 0;
   let totalFilteredPostingAge = 0;
   let totalFilteredPostedDate = 0;
+  let totalFilteredClosed = 0;
+  const today = localToday();
   let totalFilteredSalary = 0;
   let totalFilteredContent = 0;
   let totalFilteredCountryEligibility = 0;
@@ -2310,6 +2314,10 @@ async function main() {
         }
         if (!postingAgeFilter(job.postedAt)) {
           totalFilteredPostingAge++;
+          continue;
+        }
+        if (isPast(closingDay(job.closesAt), today)) {
+          totalFilteredClosed++;
           continue;
         }
         if (!postedDateFilter(job.postedAt)) {
@@ -2484,6 +2492,7 @@ async function main() {
   if (postedAfter || postedBefore) {
     console.log(`Filtered by posted date: ${totalFilteredPostedDate} removed`);
   }
+  if (totalFilteredClosed > 0) console.log(`Already closed:        ${totalFilteredClosed} removed`);
   if (config.salary_filter || totalFilteredSalary > 0) {
     console.log(`Filtered by salary:    ${totalFilteredSalary} removed`);
   }
@@ -2666,6 +2675,7 @@ async function main() {
       filteredBlacklist: totalFilteredBlacklist,
       filteredVisa: totalFilteredVisa,
       filteredPostedDate: totalFilteredPostedDate,
+      filteredClosed: totalFilteredClosed,
       filteredCountryEligibility: totalFilteredCountryEligibility,
     });
   }

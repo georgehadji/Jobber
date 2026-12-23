@@ -5,6 +5,7 @@
 // half-built salary can no longer poison pipeline.md and the dedup keys
 // (see providers/_types.js for the shape). Providers keep their own parsing.
 
+import { closingDay } from '../lib/closing-date.mjs';
 import { isHttpUrl } from '../lib/url-guard.mjs';
 
 const isPositive = (/** @type {unknown} */ n) => typeof n === 'number' && Number.isFinite(n) && n > 0;
@@ -29,6 +30,10 @@ export function finalizeJobs(providerId, jobs) {
     }
     const job = { ...raw };
     if ('postedAt' in job && !isPositive(job.postedAt)) delete job.postedAt;
+    if ('closesAt' in job) {
+      job.closesAt = closingDay(job.closesAt);
+      if (!job.closesAt) delete job.closesAt;
+    }
     if ('salary' in job) {
       const s = job.salary;
       const complete = s && typeof s === 'object' && 'min' in s && 'max' in s && typeof s.currency === 'string'

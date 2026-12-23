@@ -62,10 +62,20 @@ export function inferPostedAt(label, now = Date.now()) {
 }
 
 /**
+ * 'YYYY-MM-DD' for a year-less "11 Jan" closing date: the one between 30 days ago and 11 months ahead.
+ * @param {string} label
+ * @param {number} now
+ */
+export function inferClosesAt(label, now = Date.now()) {
+  const ms = inferPostedAt(label, now + 335 * 86_400_000);
+  return ms === undefined ? undefined : new Date(ms).toISOString().slice(0, 10);
+}
+
+/**
  * Parse one jobs.ac.uk search page. Exported for unit tests.
  * @param {string} html
  * @param {number} [now]
- * @returns {{ jobs: Array<{title: string, url: string, company: string, location: string, postedAt?: number}>, page: number, pages: number }}
+ * @returns {{ jobs: Array<{title: string, url: string, company: string, location: string, postedAt?: number, closesAt?: string}>, page: number, pages: number }}
  */
 export function parseSearchPage(html, now = Date.now()) {
   if (typeof html !== 'string') return { jobs: [], page: 1, pages: 1 };
@@ -88,6 +98,9 @@ export function parseSearchPage(html, now = Date.now()) {
     };
     const postedAt = placed ? inferPostedAt(decodeEntities(placed[1]), now) : undefined;
     if (postedAt) job.postedAt = postedAt;
+    const closes = />\s*Closes\s*<\/span>\s*<span[^>]*>([^<]*)</.exec(card);
+    const closesAt = closes ? inferClosesAt(decodeEntities(closes[1]), now) : undefined;
+    if (closesAt) job.closesAt = closesAt;
     jobs.push(job);
   }
   const pager = /Page\s+(\d+)\s+of\s+(\d+)/.exec(html);

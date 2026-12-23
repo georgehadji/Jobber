@@ -95,7 +95,7 @@ function cleanJobUrl(value) {
  * Normalizes one raw JobSearch API hit into a Job. Returns null when the
  * posting lacks a usable title or a trusted webpage_url.
  * @param {any} hit
- * @returns {({title: string, url: string, company: string, location: string, description?: string, postedAt?: number}) | null}
+ * @returns {({title: string, url: string, company: string, location: string, description?: string, postedAt?: number, closesAt?: string}) | null}
  */
 export function normalizeJob(hit) {
   const title = String((hit && hit.headline) || '').trim();
@@ -115,6 +115,7 @@ export function normalizeJob(hit) {
 
   const posted = Date.parse((hit && hit.publication_date) || '');
   if (Number.isFinite(posted)) job.postedAt = posted;
+  if (hit.application_deadline) job.closesAt = hit.application_deadline;
 
   return job;
 }
@@ -131,7 +132,7 @@ export default {
    * Fetches and normalizes postings from the JobTech JobSearch API.
    * @param {{ name?: string, arbetsformedlingen?: any }} entry
    * @param {{ fetchJson: (url: string, opts?: object) => Promise<any>, maxPages?: number, sleep?: (ms: number) => Promise<void> }} ctx
-   * @returns {Promise<Array<{title: string, url: string, company: string, location: string, description?: string, postedAt?: number}>>}
+   * @returns {Promise<Array<{title: string, url: string, company: string, location: string, description?: string, postedAt?: number, closesAt?: string}>>}
    */
   async fetch(entry, ctx) {
     const { keywords: ownKeywords, limit } = parseArbetsformedlingenConfig(entry);

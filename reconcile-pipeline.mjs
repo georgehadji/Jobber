@@ -25,7 +25,7 @@ import { readFileSync, existsSync, readdirSync, copyFileSync, realpathSync, stat
 import { join, dirname, resolve, relative, isAbsolute } from 'path';
 import { fileURLToPath } from 'url';
 import { normalizeReportLink } from './tracker-links.mjs';
-import { mutatePipeline } from './lib/pipeline-inbox.mjs';
+import { closesSegment, mutatePipeline } from './lib/pipeline-inbox.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
 const DRY_RUN = process.argv.includes('--dry-run');
@@ -229,12 +229,13 @@ function plan(text) {
     const parts = body.split('|').map(s => s.trim());
     const company = parts[1] || '';
     const role = parts[2] || '';
+    const closes = closesSegment(parts); // deadlines.mjs falls back to it
     const score = resolveScore(done.score, reportFile);
     const pdf = resolvePdf(reportFile);
     const num = parseInt(done.reportNum, 10);
 
     const reportLink = normalizeReportLink(`[${num}](reports/${reportFile})`, dirname(PIPELINE_FILE), JOBBER);
-    movedProcLines.push(`- [x] ${reportLink} | ${url} | ${company} | ${role} | ${score} | PDF ${pdf}`);
+    movedProcLines.push(`- [x] ${reportLink} | ${url} | ${company} | ${role} | ${score} | PDF ${pdf}${closes && ` | ${closes}`}`);
     moved.push({ url, company, role, num, score });
     procUrls.add(url);
     removeIdx.add(i);

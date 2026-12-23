@@ -175,6 +175,7 @@ export default {
         company: entry.name,
         location,
         postedAt: toEpochMs(j.first_published),
+        ...(j.application_deadline ? { closesAt: j.application_deadline } : {}),
       };
     });
   },

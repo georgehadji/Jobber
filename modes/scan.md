@@ -260,6 +260,7 @@ Levels are additive — they are executed in order, and results are merged and d
 8. **For each new verified offer that passes filters**:
    a. Add to the `pipeline.md` "Pending" section: `- [ ] {url} | {company} | {title}`
    b. Record in `scan-history.tsv`: `{url}\t{date}\t{query_name}\t{title}\t{company}\tadded`
+   c. If the page or snippet states a last day to apply, append `| closes: YYYY-MM-DD` to the `pipeline.md` row. Never estimate one.
 
 9. **Offers filtered by title**: record in `scan-history.tsv` with status `skipped_title`.
 10. **Duplicate offers**: record with status `skipped_dup`.
@@ -303,6 +304,13 @@ If a non-publicly accessible URL is found:
 url	first_seen	portal	title	company	status	location	jd_fingerprint	postedAt
 https://...	2026-02-10	Ashby — AI PM	PM AI	Acme	added	Remote	a3f1c8d2e4b70592	2026-02-08
 ```
+
+### Closing dates
+
+Greenhouse, Pinpoint, Recruitee, jobs.ac.uk, Arbetsförmedlingen and Interamt can
+state the last day to apply. The scanner writes it to the `pipeline.md` row as
+`closes: YYYY-MM-DD` and skips a job that has already closed. After a scan, run
+`node deadlines.mjs --summary` and show the user what closes within 7 days.
 
 ### Filtering by posted date
 
