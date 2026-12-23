@@ -200,7 +200,7 @@ matchedRow = candidates[0];
 
 const trackerDir = dirname(appsFile);
 const repoRoot = dirname(trackerDir);
-const outcomeDir = outcomeDirFor(appsFile, matchedRow);
+const outcomeDir = outcomeDirFor(trackerDir, matchedRow);
 
 const noteToAppend = flags.note || (flags.stage ? `${outcomeConfig.defaultNote}: ${flags.stage}` : outcomeConfig.defaultNote);
 

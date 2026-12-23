@@ -108,12 +108,12 @@ export function artifactSlug(text) {
  * The row number is the identity: a folder that exists is found again after the
  * company or role cell was corrected.
  *
- * @param {string} trackerPath
+ * @param {string} trackerDir - Folder of applications.md.
  * @param {{ num: number, company: string, role: string }} row
  * @returns {string}
  */
-export function outcomeDirFor(trackerPath, row) {
-  const parent = join(dirname(trackerPath), 'outcomes');
+export function outcomeDirFor(trackerDir, row) {
+  const parent = join(trackerDir, 'outcomes');
   const existing = existsSync(parent) && readdirSync(parent).find((name) => name.startsWith(`${row.num}_`));
   return join(parent, existing || `${row.num}_${artifactSlug(row.company)}_${artifactSlug(row.role)}`);
 }

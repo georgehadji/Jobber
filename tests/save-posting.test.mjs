@@ -30,7 +30,7 @@ try {
   const root = join(dir, 'repo');
   for (const d of ['data', 'reports', 'jds']) mkdirSync(join(root, d), { recursive: true });
   const trackerPath = join(root, 'data', 'applications.md');
-  const tracker = (acme = 'Acme') => writeFileSync(trackerPath, `# Applications Tracker
+  const writeTracker = (acme = 'Acme') => writeFileSync(trackerPath, `# Applications Tracker
 
 | # | Date | Company | Role | Score | Status | PDF | Report | Notes |
 |---|------|---------|------|-------|--------|-----|--------|-------|
@@ -39,14 +39,14 @@ try {
 | 13 | 2026-12-03 | Pasted | Editor | 4.1/5 | Applied | ❌ | [013](../reports/013-pasted.md) | |
 | 14 | 2026-12-03 | Nowhere | Editor | 4.1/5 | Applied | ❌ | — | |
 `);
-  tracker();
+  writeTracker();
   writeFileSync(join(root, 'reports', '001-acme.md'), '# Acme\r\n\r\n**Score:** 4.5/5\r\n**URL:** https://acme.example/jobs/1\r\n');
   writeFileSync(join(root, 'reports', '013-pasted.md'), '# Pasted\n\n**URL:** local:jds/pasted.md\n');
   writeFileSync(join(root, 'jds', 'pasted.md'), 'Pasted posting: edit\u200B our books.\n');
 
   let asked = [];
   const save = (options, text = TEXT) => savePosting({
-    root, trackerPath, today: '2026-12-24', ...options,
+    root, tracker: trackerPath, today: '2026-12-24', ...options,
     fetch: async (url) => { asked.push(url); return { text, title: 'Data Lead', warnings: ['look here'] }; },
   });
 
@@ -60,9 +60,9 @@ try {
   asked = [];
   const again = await save({ num: 1, today: '2027-01-09' }, 'The posting has changed.');
   eq('a second run keeps the first copy and loads nothing', [again.kept, asked, readFileSync(first.path, 'utf-8') === saved], [true, [], true]);
-  tracker('Acme Holdings');
+  writeTracker('Acme Holdings');
   eq('the copy is found again after the company name was corrected', (await save({ num: 1 })).path, first.path);
-  const failed = await errorOf(() => savePosting({ num: 1, root, trackerPath, replace: true, fetch: async () => { throw new Error('the posting looks closed'); } }));
+  const failed = await errorOf(() => savePosting({ num: 1, root, tracker: trackerPath, replace: true, fetch: async () => { throw new Error('the posting looks closed'); } }));
   eq('--replace leaves the old copy when the page cannot be read', [failed, readFileSync(first.path, 'utf-8') === saved], ['the posting looks closed', true]);
   await save({ num: 1, replace: true, today: '2027-01-09' }, 'The posting has changed.');
   eq('--replace overwrites the copy', /Saved:\*\* 2027-01-09[\s\S]*The posting has changed\./.test(readFileSync(first.path, 'utf-8')), true);

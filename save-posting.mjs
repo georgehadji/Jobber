@@ -71,19 +71,20 @@ async function fetchPosting(url) {
 
 /**
  * Save the posting of one tracker row.
- * @param {{ num: number, url?: string, textFile?: string, replace?: boolean, root?: string, trackerPath?: string,
+ * @param {{ num: number, url?: string, textFile?: string, replace?: boolean, root?: string, tracker?: string,
  *   today?: string, fetch?: (url: string) => Promise<Posting> }} options
  * @returns {Promise<{ path: string, kept: boolean, title?: string, chars?: number, warnings?: string[] }>}
  */
-export async function savePosting({ num, url, textFile, replace = false, root = ROOT, trackerPath = resolveTrackerPath(root), today = localToday(), fetch = fetchPosting }) {
+export async function savePosting({ num, url, textFile, replace = false, root = ROOT, tracker, today = localToday(), fetch = fetchPosting }) {
+  const trackerPath = tracker ?? resolveTrackerPath(root);
   if (!existsSync(trackerPath)) throw new Error(`no tracker at ${trackerPath}`);
   const lines = readTrackerSafe(trackerPath).split(/\r?\n/);
   const columns = resolveColumns(lines);
-  const rows = lines.map((line) => parseTrackerRow(line, columns)).filter((row) => row?.num === num);
+  const rows = lines.map((line) => /** @type {any} */ (parseTrackerRow(line, columns))).filter((row) => row?.num === num);
   if (rows.length !== 1) throw new Error(`${rows.length || 'no'} tracker rows have #${num}`);
-  const row = /** @type {any} */ (rows[0]);
+  const [row] = rows;
 
-  const dir = outcomeDirFor(trackerPath, row);
+  const dir = outcomeDirFor(dirname(trackerPath), row);
   const path = join(dir, 'posting.md');
   if (existsSync(path) && !replace) return { path, kept: true };
 
