@@ -6,7 +6,7 @@
 #
 # Writers (scan.mjs appendToScanHistory, status default 'added'): scan.mjs, scan-ats-full.mjs
 # (default `added`), scan-interamt.mjs (own skipped_title/location/date/dup), and the agent-run
-# scan mode (modes/scan.md writes added/skipped_dup/skipped_title/skipped_expired by hand).
+# scan mode (modes/scan.md writes added/skipped_dup/skipped_title/skipped_expired/unreachable by hand).
 # Readers: scan.mjs shouldDedupScanHistoryRow (dedup), stats.mjs, detect-reposts.mjs (only `added`).
 # A missing/blank status reads as `added` everywhere (`status = 'added'` defaults).
 #
@@ -24,7 +24,9 @@
 # (or no_apply_control, or any other skipped_*) URL is deduped forever, even with the recheck set.
 # (STATE-MACHINES-PLAN M13 says "unless recheckAfterDays is set"; the code does not do that.)
 # PERMANENT_SCAN_HISTORY_STATUSES in scan.mjs (invalid_url, blocked_host) is therefore redundant with
-# the `status !== 'added'` rule. Only `cooldown:` rows lapse, by their own date.
+# the `status !== 'added'` rule. Only `cooldown:` rows lapse, by their own date, and `unreachable`
+# rows never dedup alone (seenUrlsFromHistory: 3 failures spanning 2+ days). Before `unreachable`
+# existed the scan agent recorded a failed fetch as skipped_expired; those old rows stay permanent.
 id: scan-history
 persisted_in: data/scan-history.tsv (status column, col 6)
 initial: added
@@ -69,11 +71,17 @@ states:
     label: cooldown
     terminal: false
     description: Written as the PATTERN `cooldown:<company>:<YYYY-MM-DD>` (scan.mjs:~780,798, grouped at ~2462), never the bare word; the registry cannot match a pattern, so canonicalize the text before the first colon. Deduped only while today is before the date, then the URL is eligible again
+  - id: unreachable
+    label: unreachable
+    terminal: false
+    description: The scan agent could not open the page (timeout, 403, bot check), so nothing is known about the posting. Retried on later scans; deduped only once the URL has 3 such rows spanning 2 or more days
 transitions:
   # `added` can only change when recheck_after_days lapses and the URL is dispositioned again.
-  added: [skipped_expired, skipped_no_apply_control, skipped_invalid_url, skipped_blocked_host, cooldown]
+  added: [skipped_expired, skipped_no_apply_control, skipped_invalid_url, skipped_blocked_host, cooldown, unreachable]
   # a lapsed cooldown re-opens the URL: the next scan dispositions it afresh.
-  cooldown: [added, skipped_expired, skipped_no_apply_control, skipped_invalid_url, skipped_blocked_host]
+  cooldown: [added, skipped_expired, skipped_no_apply_control, skipped_invalid_url, skipped_blocked_host, unreachable]
+  # a failed fetch says nothing, so the next attempt can land anywhere.
+  unreachable: [added, skipped_expired, skipped_no_apply_control, skipped_invalid_url, skipped_blocked_host, cooldown]
 policy:
   backward_between_live: correction
   unknown_input: flag   # today ANY unrecognised non-added string is deduped like a skipped_* row (never rejected)
