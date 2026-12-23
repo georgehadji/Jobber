@@ -98,7 +98,7 @@ export function copiedPhrases(draft, posting, own = []) {
  * A Word, PDF or UTF-16 file would be compared as noise and pass as "nothing copied".
  * @param {string} path
  */
-function readText(path) {
+export function readText(path) {
   const bytes = readFileSync(path);
   let text = '\0';
   try {

@@ -104,6 +104,7 @@ Noter:
 ## Trin 6 -- Efter ansøgningen (valgfrit)
 
 Hvis kandidaten bekræfter, at ansøgningen er sendt:
+0. Gem opslagets tekst, mens det stadig er åbent: `node save-posting.mjs {num}` (`{num}` = rækkens nummer i trackeren). En kopi, der allerede findes, bevares. Kan opslaget ikke hentes, så gem teksten ordret i en fil og brug `--text <fil>`
 1. Opdatér status til "Applied" med det kanoniske CLI: `node set-status.mjs <report#> Applied` (redigér ikke `applications.md`-tabellen i hånden)
 2. Opdatér report'ens Blok G med de endelige svar
 3. Foreslå næste trin: `/jobber contacto` til LinkedIn-outreach mod den ansættende leder

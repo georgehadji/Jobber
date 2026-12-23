@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { closingDay, daysLeft, isPast, localToday } from './lib/closing-date.mjs';
 import { closesSegment, markExpired, parseInbox } from './lib/pipeline-inbox.mjs';
 import { parseReportSummary } from './lib/report-schema.mjs';
+import { readLinkedReport, reportUrl } from './tracker-links.mjs';
 import { parseTrackerRow, resolveColumns } from './tracker-parse.mjs';
 import { loadCanonicalStates, readTrackerSafe, resolveCanonicalState, resolveTrackerPath } from './tracker-utils.mjs';
 
@@ -49,13 +50,9 @@ function trackerItems(root, rows) {
   const items = [];
   for (const row of lines.map((l) => parseTrackerRow(l, colmap))) {
     if (!row || resolveCanonicalState(row.status, states) !== 'Evaluated') continue;
-    const link = /\]\(([^)]+)\)/.exec(row.report || '')?.[1];
-    // Links are relative to the tracker's folder; older ones are relative to the root.
-    const report = link && [join(dirname(trackerPath), link), join(root, link)].find((p) => existsSync(p));
-    if (!report) continue;
-    const text = readFileSync(report, 'utf-8').replace(/\r\n/g, '\n');
-    const url = /^\*\*URL:\*\*.*?(https?:\/\/[^\s<>()[\]]+)/m.exec(text)?.[1];
-    const closes = closingDay(parseReportSummary(text)?.closing_date) || inboxDates.get(url) || '';
+    const text = readLinkedReport(row, trackerPath, root);
+    if (!text) continue;
+    const closes = closingDay(parseReportSummary(text)?.closing_date) || inboxDates.get(reportUrl(text)) || '';
     items.push({ num: row.num, company: row.company, role: row.role, closes });
   }
   return items;

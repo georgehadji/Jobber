@@ -12,19 +12,19 @@
  * Artifacts saved in data/outcomes/{num}_{company_slug}_{role_slug}/:
  *   - submitted_cv.md
  *   - submitted_cover_letter.md (if provided)
- *   - posting.pdf or posting_missing.md (explicit stub)
+ *   - posting.md (saved by save-posting.mjs when applying), else posting.pdf, else posting_missing.md (explicit stub)
  *   - outcome.md (append-only outcome journal)
  *
  * Synchronizes tracker status using set-status.mjs under shared tracker lock.
  */
 
 import { readFileSync, writeFileSync, existsSync, mkdirSync, copyFileSync } from 'fs';
-import { join, dirname, resolve } from 'path';
+import { join, dirname, extname, resolve } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync } from 'child_process';
 import { parseTrackerRow, resolveColumns, extractTrackerReportNumbers } from './tracker-parse.mjs';
 import { roleFuzzyMatch } from './role-matcher.mjs';
-import { resolveTrackerPath, normalizeCompany } from './tracker-utils.mjs';
+import { artifactSlug as slugify, outcomeDirFor, resolveTrackerPath, normalizeCompany } from './tracker-utils.mjs';
 import { parsePdfIndex } from './find.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
@@ -36,15 +36,6 @@ const EXIT_OK = 0;
 const EXIT_USAGE = 1;
 const EXIT_NOT_FOUND = 2;
 const EXIT_AMBIGUOUS = 3;
-
-function slugify(text) {
-  return String(text ?? '')
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60) || 'unknown';
-}
 
 function today() {
   return new Date().toISOString().split('T')[0];
@@ -207,11 +198,9 @@ if (candidates.length > 1) {
 
 matchedRow = candidates[0];
 
-const companySlug = slugify(matchedRow.company);
-const roleSlug = slugify(matchedRow.role);
 const trackerDir = dirname(appsFile);
 const repoRoot = dirname(trackerDir);
-const outcomeDir = join(trackerDir, 'outcomes', `${matchedRow.num}_${companySlug}_${roleSlug}`);
+const outcomeDir = outcomeDirFor(appsFile, matchedRow);
 
 const noteToAppend = flags.note || (flags.stage ? `${outcomeConfig.defaultNote}: ${flags.stage}` : outcomeConfig.defaultNote);
 
@@ -334,12 +323,14 @@ if (flags.cover && existsSync(flags.cover)) {
 }
 
 // 3. Archive job posting or write explicit stub, preserving existing files instead of overwriting.
-let postingArchived = false;
+// A copy made earlier (save-posting.mjs, or a previous outcome) is kept: by now the page may be gone.
+const savedPosting = ['posting.md', 'posting.pdf'].some((name) => existsSync(join(outcomeDir, name)));
+let postingArchived = savedPosting;
 let resolvedPostingPath = null;
 const targetUrl = flags.url || (matchedRow.notes && matchedRow.notes.match(/https?:\/\/[^\s|)]+/)?.[0]);
 
 // Case 1: Check if there's already an archived posting link in the notes column
-const notesLink = matchedRow.notes && matchedRow.notes.match(/local:(jds\/[^\s|)]+)/)?.[1];
+const notesLink = !savedPosting && matchedRow.notes && matchedRow.notes.match(/local:(jds\/[^\s|)]+)/)?.[1];
 if (notesLink) {
   const fullPath = resolve(repoRoot, notesLink);
   if (existsSync(fullPath)) {
@@ -349,7 +340,7 @@ if (notesLink) {
 }
 
 // Case 2: Run archive-posting.mjs to generate a new archive if not resolved or not found
-if (!resolvedPostingPath && targetUrl) {
+if (!postingArchived && targetUrl) {
   try {
     execFileSync(NODE, [ARCHIVE_POSTING_SCRIPT, targetUrl, `--company=${matchedRow.company}`, `--role=${matchedRow.role}`], {
       cwd: JOBBER,
@@ -369,12 +360,9 @@ if (!resolvedPostingPath && targetUrl) {
 }
 
 // Copy posting snapshot to the outcomes directory, preserving the original if it exists
-if (postingArchived && resolvedPostingPath) {
-  const postingDest = join(outcomeDir, 'posting.pdf');
-  if (!existsSync(postingDest)) {
-    copyFileSync(resolvedPostingPath, postingDest);
-  }
-} else {
+if (resolvedPostingPath) {
+  copyFileSync(resolvedPostingPath, join(outcomeDir, `posting${extname(resolvedPostingPath)}`));
+} else if (!savedPosting) {
   const stubContent = `# Job Posting Snapshot — Unavailable
 
 - **Date**: ${today()}

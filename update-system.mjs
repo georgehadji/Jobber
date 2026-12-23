@@ -233,6 +233,7 @@ const SYSTEM_PATHS = [
   'detect-reposts.mjs',
   'deadlines.mjs',
   'copied-phrases.mjs',
+  'save-posting.mjs',
   'discover-ats.mjs',
   'discover-ats.test.mjs',
   'check-table-freshness.mjs',
