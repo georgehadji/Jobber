@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.28.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.27.0...jobber-v1.28.0) (2026-12-23)
+
+
+### Features
+
+* flag phrases a cover letter or email copied from the job posting ([56e711a](https://github.com/georgehadji/Jobber/commit/56e711ab1100a1a49021f5bf0ebced4f220c8a6a))
+* flag phrases a cover letter or email copied from the job posting ([075a5cf](https://github.com/georgehadji/Jobber/commit/075a5cf46396341250a0980e73a7a860a211d00a))
+
+
+### Bug Fixes
+
+* compare text with text, and the letter with its own posting ([618ce09](https://github.com/georgehadji/Jobber/commit/618ce09f680b31911ef8799b03edcb65bcef5b60))
+
 ## [1.27.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.26.0...jobber-v1.27.0) (2026-12-23)
 
 
