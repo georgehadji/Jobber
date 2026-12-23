@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.27.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.26.0...jobber-v1.27.0) (2026-12-23)
+
+
+### Features
+
+* track closing dates, warn a week ahead and expire closed roles ([a5c8e4c](https://github.com/georgehadji/Jobber/commit/a5c8e4cd051744c46f1905b7976ab892f80f5a39))
+* track closing dates, warn a week ahead and expire closed roles ([250859b](https://github.com/georgehadji/Jobber/commit/250859ba74b347bd546ced3835faa4b66b2d29e3))
+
+
+### Bug Fixes
+
+* **deadlines:** expire the right row, only when its page is closed ([e0671e2](https://github.com/georgehadji/Jobber/commit/e0671e2f70f63a2d7ae407803bb42b36111b4694))
+
 ## [1.26.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.25.1...jobber-v1.26.0) (2026-12-23)
 
 
