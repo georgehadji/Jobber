@@ -43,6 +43,7 @@ All scripts live in the project root as `.mjs` modules. Most are exposed via
 | `npm run verify:portals` | `verify-portals.mjs` | Probe ATS endpoints to confirm portals.yml slugs resolve (network) |
 | `npm run reposts` | `detect-reposts.mjs` | Flag re-listed (ghost) postings from scan history |
 | `npm run deadlines` | `deadlines.mjs` | List roles that close soon or have already closed |
+| `npm run copied-phrases` | `copied-phrases.mjs` | List phrases a draft copied from the job posting |
 | `npm run gemini:eval` | `gemini-eval.mjs` | Evaluate a JD with Google Gemini (free-tier alternative) |
 | `npm run ollama:eval` | `ollama-eval.mjs` | Evaluate a JD with a local Ollama model |
 | `npm run openai:eval` | `openai-eval.mjs` | Evaluate a JD via any OpenAI-compatible endpoint |
@@ -757,6 +758,20 @@ within a 90-day window — a strong ghost-job / re-listing signal.
 ```bash
 npm run reposts                 # JSON
 node detect-reposts.mjs --summary
+```
+
+---
+
+## copied-phrases
+
+Lists every run of 5 or more words that a draft (cover letter, email) shares with
+the job posting. A phrase that also stands in `cv.md` or `article-digest.md` is the
+candidate's own and is not listed. No network. It exits 0 also when it finds
+something, and 1 when it could not compare the two files.
+
+```bash
+node copied-phrases.mjs letter.md jds/acme.md --summary
+node copied-phrases.mjs letter.md jds/acme.md --own CVs/other/cv.md   # another candidate
 ```
 
 ---

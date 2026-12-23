@@ -189,7 +189,7 @@ Subject: {subject}
 1. Greeting
 2. Role intent and attachment sentence
 3. 2-3 fit points in one short paragraph or compact bullets
-4. Why this role is relevant, using JD language
+4. Why this role is relevant, in the candidate's own words plus the JD's hard keywords (titles, tools, methods)
 5. Contact block and signature
 
 ### Referral request structure
@@ -479,6 +479,11 @@ extra emphasis -- it should read as a practical note, not a demand.
 - Keep the proof easy to scan.
 - Do not include salary unless the user asks.
 - Do not include private references, ID numbers, or unsupported claims.
+- Do not lift sentences from the JD. When the JD text is at hand, put it and the
+  email body in scratch files (`jds/` is gitignored) and run
+  `node copied-phrases.mjs {email-file} {jd-file} --summary`
+  before you show the draft. It lists runs of 5 or more words shared with the JD.
+  Reword each one, except the role title, exact names and plain lists of tools.
 
 ---
 
@@ -494,4 +499,5 @@ Return in this order:
 3. Subject and email body
 4. One-line note with any missing inputs or assumptions
 
-Do not write files unless the user explicitly asks to save the draft.
+Apart from those scratch files, do not write files unless the user explicitly asks
+to save the draft.
