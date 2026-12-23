@@ -5,7 +5,7 @@ import { spawnSync } from 'child_process';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { closingDay, daysLeft, isPast, localToday } from '../lib/closing-date.mjs';
-import { parseInbox } from '../lib/pipeline-inbox.mjs';
+import { markProcessed, parseInbox } from '../lib/pipeline-inbox.mjs';
 import { validateReportSummary } from '../lib/report-schema.mjs';
 import { finalizeJobs } from '../providers/_finalize.mjs';
 import { normalizeJob } from '../providers/arbetsformedlingen.mjs';
@@ -13,7 +13,7 @@ import { inferClosesAt, parseSearchPage } from '../providers/jobs-ac-uk.mjs';
 import greenhouse from '../providers/greenhouse.mjs';
 import pinpoint from '../providers/pinpoint.mjs';
 import recruitee from '../providers/recruitee.mjs';
-import { formatPipelineOffer } from '../scan.mjs';
+import { formatPipelineOffer, loadSeenUrls } from '../scan.mjs';
 import { bucket, run } from '../deadlines.mjs';
 
 console.log('\nclosing dates');
@@ -98,7 +98,10 @@ eq('localToday is a plain day', closingDay(localToday()), localToday());
     eq('--days widens the window', names((await run({ root, today, days: 8 })).inbox).soon, ['Grace Role', 'Week Role', 'Later Role']);
 
     const tracker = readFileSync(join(root, 'data', 'applications.md'), 'utf-8');
-    const after = await run({ root, today, expire: true });
+    const asked = [];
+    const check = async (urls) => { asked.push(...urls); return new Map(urls.map((u) => [u, 'closed'])); };
+    const after = await run({ root, today, expire: true, check });
+    eq('--expire checks the pages of the closed rows only', asked.sort(), ['https://a.co/bare', 'https://a.co/past']);
     const text = readFileSync(pipeline, 'utf-8');
     eq('--expire moves both closed rows', after.inbox.past.map((i) => i.expired), [true, true]);
     eq('...to Processed, in the documented form', text.split('\r\n').filter((l) => l.includes('posting expired')).sort(), [
@@ -109,7 +112,7 @@ eq('localToday is a plain day', closingDay(localToday()), localToday());
     eq('...and they parse as processed with a clean URL', parsed.filter((r) => /bare|past/.test(r.url)).map((r) => [r.url, r.state, r.section]).sort(), [['https://a.co/bare', 'processed', 'processed'], ['https://a.co/past', 'processed', 'processed']]);
     eq('...while every other row stays as it was', parsed.filter((r) => !/bare|past/.test(r.url)).map((r) => r.raw), parseInbox(inbox).filter((r) => !/bare|past/.test(r.url)).map((r) => r.raw));
     eq('...the tracker is untouched', readFileSync(join(root, 'data', 'applications.md'), 'utf-8') === tracker, true);
-    await run({ root, today, expire: true });
+    await run({ root, today, expire: true, check });
     eq('a second --expire changes nothing', readFileSync(pipeline, 'utf-8') === text, true);
   } catch (e) {
     fail(`deadlines sweep crashed: ${e.stack}`);
@@ -119,6 +122,58 @@ eq('localToday is a plain day', closingDay(localToday()), localToday());
   }
   eq('no files at all gives empty lists', await run({ root: join(root, 'gone'), today: '2026-12-23' }), { today: '2026-12-23', days: 7, inbox: { soon: [], past: [] }, tracker: { soon: [], past: [] } });
   eq('bucket sorts by date', bucket([{ closes: '2026-12-25' }, { closes: '2026-12-24' }], '2026-12-23').soon.map((i) => i.closes), ['2026-12-24', '2026-12-25']);
+}
+
+// ── which row --expire moves, and what a moved row keeps ─────────────────
+{
+  const root = mkdtempSync(join(tmpdir(), 'jobber-deadlines-'));
+  const savedTracker = process.env.JOBBER_TRACKER;
+  const savedCwd = process.cwd();
+  delete process.env.JOBBER_TRACKER;
+  try {
+    mkdirSync(join(root, 'data'));
+    mkdirSync(join(root, 'reports'));
+    const pipeline = join(root, 'data', 'pipeline.md');
+    const today = '2026-12-23';
+    const inbox = (...rows) => writeFileSync(pipeline, ['## Pending', '', ...rows, '', '## Processed', ''].join('\n'));
+    const rowsIn = (section) => parseInbox(readFileSync(pipeline, 'utf-8')).filter((r) => r.section === section).map((r) => r.raw);
+    const pages = (states) => async (urls) => new Map(urls.map((u) => [u, states[u]]));
+
+    inbox('- [ ] local:jds/open.md | Open Co | Open Role', '- [ ] local:jds/old.md | Old Co | Old Role | closes: 2026-12-01',
+      '- [ ] https://a.co/twin | Acme | Fresh Twin | closes: 2027-02-01', '- [ ] https://a.co/twin | Acme | Old Twin | closes: 2026-12-02');
+    await run({ root, today, expire: true, check: pages({ 'https://a.co/twin': 'closed' }) });
+    eq('--expire moves the closed row itself, not the first one with the same or no URL', rowsIn('processed').sort(), [
+      '- [x] ~~https://a.co/twin | Acme | Old Twin~~ — posting expired (closing date 2026-12-02)',
+      '- [x] ~~local:jds/old.md | Old Co | Old Role~~ — posting expired (closing date 2026-12-01)',
+    ]);
+    eq('...and leaves the open ones pending', rowsIn('pending'), ['- [ ] local:jds/open.md | Open Co | Open Role', '- [ ] https://a.co/twin | Acme | Fresh Twin | closes: 2027-02-01']);
+
+    inbox(...['open', 'unknown', 'silent', 'closed'].map((s) => `- [ ] https://a.co/${s} | Acme | ${s} | closes: 2026-12-01`));
+    const kept = await run({ root, today, expire: true, check: pages({ 'https://a.co/open': 'open', 'https://a.co/unknown': 'unknown', 'https://a.co/closed': 'closed' }) });
+    eq('a row whose page is open or could not be checked stays pending', kept.inbox.past.map((i) => [i.role, i.page, i.expired]), [['open', 'open', false], ['unknown', 'unknown', false], ['silent', 'unknown', false], ['closed', 'closed', true]]);
+    eq('...in the file too', rowsIn('pending').map((r) => r.split(' | ')[2]), ['open', 'unknown', 'silent']);
+
+    process.chdir(root); // loadSeenUrls reads data/ under the working folder
+    const { seen } = loadSeenUrls();
+    process.chdir(savedCwd);
+    eq('an expired URL still counts as seen, an unlisted one does not', ['closed', 'open', 'never'].map((u) => seen.has(`https://a.co/${u}`)), [true, true, false]);
+
+    inbox('- [ ] https://a.co/eval | Acme | Dev | Athens | posted: 2026-12-01 | closes: 2026-12-27', '- [ ] https://a.co/plain | Acme | Ops');
+    await markProcessed(pipeline, 'https://a.co/eval', { ref: '#001', score: '4.2/5' });
+    await markProcessed(pipeline, 'https://a.co/plain', { ref: '#002', score: '4.2/5' });
+    eq('a processed row keeps its closing date, and gets none when it had none', rowsIn('processed'), ['- [x] #002 | https://a.co/plain | Acme | Ops | 4.2/5 | PDF ❌', '- [x] #001 | https://a.co/eval | Acme | Dev | 4.2/5 | PDF ❌ | closes: 2026-12-27']);
+    const reports = { '001': ['eval', 'null'], '002': ['plain', 'null'], '003': ['eval', '"2026-12-25"'] };
+    writeFileSync(join(root, 'data', 'applications.md'), ['| # | Date | Company | Role | Score | Status | PDF | Report | Notes |', '|---|---|---|---|---|---|---|---|---|',
+      ...Object.keys(reports).map((n) => `| ${n} | 2026-12-01 | Acme | Role${n} | 4.2/5 | Evaluated | ❌ | [${n}](../reports/${n}.md) | |`)].join('\n'));
+    for (const [n, [slug, date]] of Object.entries(reports)) writeFileSync(join(root, 'reports', `${n}.md`), `# R\n\n**URL:** https://a.co/${slug}\n\n## Machine Summary\n\n\`\`\`yaml\nscore: 4.2\nclosing_date: ${date}\n\`\`\`\n`);
+    eq('a report without a date falls back to its inbox row; its own date wins', (await run({ root, today })).tracker.soon.map((i) => [i.role, i.closes]), [['Role003', '2026-12-25'], ['Role001', '2026-12-27']]);
+  } catch (e) {
+    fail(`row and date checks crashed: ${e.stack}`);
+  } finally {
+    process.chdir(savedCwd);
+    if (savedTracker !== undefined) process.env.JOBBER_TRACKER = savedTracker;
+    rmSync(root, { recursive: true, force: true });
+  }
 }
 
 // ── command line ─────────────────────────────────────────────────────────

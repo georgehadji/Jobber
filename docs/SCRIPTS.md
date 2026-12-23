@@ -765,7 +765,8 @@ node detect-reposts.mjs --summary
 
 Lists roles that close within 7 days and roles that have already closed. Reads
 the `closes:` segment of pending rows in `data/pipeline.md`, and `closing_date`
-in the report of every tracker row that is still `Evaluated`. No network.
+in the report of every tracker row that is still `Evaluated` (or else the
+`closes:` of the inbox row with the same URL). No network without `--expire`.
 
 ```bash
 npm run deadlines                       # JSON
@@ -774,7 +775,9 @@ node deadlines.mjs --expire             # move closed inbox rows to Processed
 ```
 
 A role counts as closed one full day after its date, because midnight here can
-still be the closing day elsewhere. `--expire` never changes the tracker.
+still be the closing day elsewhere. Employers also extend deadlines, so `--expire`
+loads each closed posting first and keeps the row when the page is still open or
+could not be checked. It never changes the tracker.
 
 ---
 

@@ -49,7 +49,7 @@ import { indexEmployerBoards, crossCheckEmployerBoards } from './lib/employer-bo
 import { resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
 import { normalizeCompany } from './tracker-utils.mjs';
 import { normalizeCompanyName } from './lib/company-name.mjs';
-import { appendPending } from './lib/pipeline-inbox.mjs';
+import { appendPending, parseInbox } from './lib/pipeline-inbox.mjs';
 import { withPortalHealthLock } from './portal-health-lock.mjs';
 import { SCAN_STATUS, COOLDOWN_PREFIX } from './lib/scan-history-status.mjs';
 import { computeConsecutiveFailures, computePortalSkipTargets, parsePortalHealthTsv } from './lib/portal-health.mjs';
@@ -1033,11 +1033,10 @@ export function loadSeenUrls(policy = {}) {
     policy,
   );
 
-  // pipeline.md — extract URLs from checkbox lines
+  // pipeline.md — the URL of every row: pending, error, processed and `~~expired~~`
   if (existsSync(PIPELINE_PATH)) {
-    const text = readFileSync(PIPELINE_PATH, 'utf-8');
-    for (const match of text.matchAll(/- \[[ x!]\] (https?:\/\/\S+)/g)) {
-      seen.add(normalizeUrlForDedup(match[1]));
+    for (const row of parseInbox(readFileSync(PIPELINE_PATH, 'utf-8'))) {
+      if (row.url) seen.add(normalizeUrlForDedup(row.url));
     }
   }
 
