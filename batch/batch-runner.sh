@@ -671,7 +671,9 @@ process_offer() {
   # Workers read untrusted postings with permission prompts off, so deny the
   # plain upload tools; a deny rule still applies in that mode. This matches
   # command prefixes only and is not a sandbox: `node -e` can still reach the net.
-  claude_args+=(--disallowedTools "Bash(curl *),Bash(wget *),Bash(ssh *),Bash(scp *),Bash(sftp *),Bash(rsync *),Bash(nc *)")
+  # PowerShell goes entirely: it is on by default on Windows, workers use Bash, and
+  # it has too many ways to upload to list. Keep batch-tailor.mjs on the same list.
+  claude_args+=(--disallowedTools "Bash(curl *),Bash(wget *),Bash(ssh *),Bash(scp *),Bash(sftp *),Bash(rsync *),Bash(nc *),PowerShell")
   claude_args+=(--append-system-prompt-file "$resolved_prompt" "$prompt")
 
   local exit_code=0

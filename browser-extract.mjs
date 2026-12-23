@@ -18,12 +18,14 @@
  * long JD would otherwise be truncated at the tail, at the cost of more tokens.
  *
  * Modes:
- *   jd (default) — one posting page → { url, title, text }. `text` is the main
+ *   jd (default) — one posting page → { url, title, text, warnings? }. `text` is the main
  *                  visible text, whitespace-collapsed and length-capped. For the
  *                  pipeline / oferta / auto-pipeline JD-extraction step.
- *   listing      — a careers/board page → { url, jobs: [{ title, url }] }. Visible
+ *   listing      — a careers/board page → { url, jobs: [{ title, url }], warnings? }. Visible
  *                  anchors that look like individual postings, deduped. For scan
  *                  Level 1 (reading a company's open roles).
+ *
+ * `warnings` lists text aimed at an AI agent (posting-guard.mjs): show it to the user.
  *
  * Output: compact JSON to stdout. Exit 0 on success; exit 1 on a hard error,
  * printing `{ "error": "...", "code": "..." }` (so a caller/mode can fall back

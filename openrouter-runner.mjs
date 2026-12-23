@@ -33,6 +33,7 @@ import { TokenAccumulator, formatBreakdown, normalizeOpenAIUsage } from './lib/t
 import { baseUrlFor, apiKeyFor, pinnedModelFor, MAX_OUTPUT_TOKENS } from './lib/llm-providers.mjs';
 import { appendPending, markProcessed, markError } from './lib/pipeline-inbox.mjs';
 import { cleanPosting } from './posting-guard.mjs';
+import { stripHtml } from './providers/agentic-jobs.mjs';
 import { normalizeUrlForDedup, seenUrlsFromHistory } from './scan.mjs';
 
 
@@ -435,14 +436,21 @@ async function fetchJobPage(url) {
     }
   }
 
-  // Plain HTTP fallback
+  return fetchJobPagePlain(url);
+}
+
+/** Read a posting without a browser. CSS is not applied, so hidden text cannot be left out. */
+export async function fetchJobPagePlain(url) {
+  console.warn('⚠️  Read without a browser: text that the page hides is included. Check the posting yourself.');
   try {
     const r = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; jobber/1.0)' }
     });
     if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`);
     const html = await r.text();
-    return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 16_000);
+    // Many job sites render by script and ship the posting only as ld+json: keep that block.
+    const withPosting = html.replace(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi, ' $1 ');
+    return stripHtml(withPosting).slice(0, 16_000);
   } catch (e) {
     throw new Error(`Could not fetch job page: ${e.message}`);
   }
