@@ -240,6 +240,7 @@ const scripts = [
   { name: 'update-system.mjs check', expectExit: 0 },
   { name: 'seed-fixture.mjs --self-test', expectExit: 0 },
   { name: 'archive-posting.mjs --help', expectExit: 0 },
+  { name: 'posting-guard.mjs --help', expectExit: 0 },
 ];
 
 const scriptTmp = mkdtempSync(join(ROOT, '.tmp-script-test-'));

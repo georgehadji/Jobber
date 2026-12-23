@@ -36,6 +36,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import * as yaml from 'js-yaml';
 import { LIVENESS_CONTEXT_OPTIONS, rejectPrivateOrInvalid, validateUrlSecurity } from './liveness-browser.mjs';
+import { guardPosting } from './posting-guard.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
 
@@ -43,6 +44,7 @@ const DEFAULT_TIMEOUT_MS = 15_000;
 const HYDRATION_WAIT_MS = 2_000;
 const JD_TEXT_CAP = 12_000;     // plenty for a JD; a fraction of a full snapshot
 const DEFAULT_LISTING_MAX = 200;
+const HIDDEN_CHARS_NOTICE = 200; // below this it is screen-reader labels, not content
 
 // Anchor labels that are navigation chrome, not job postings. Kept small and
 // lowercase; matched against the trimmed label.
@@ -80,14 +82,23 @@ export function compactText(s, cap = JD_TEXT_CAP) {
 
 /**
  * Shape a JD-mode result from the raw DOM read. Pure — exported for tests.
- * @param {{ title?: string, text?: string }} raw
+ * `warnings` is present only when posting-guard flagged something or a large
+ * part of the page was not visible.
+ * @param {{ title?: string, text?: string, hiddenChars?: number }} raw
  * @param {string} finalUrl
  */
 export function normalizeJd(raw, finalUrl, textCap = JD_TEXT_CAP) {
+  const title = guardPosting(raw?.title);
+  const body = guardPosting(raw?.text);
+  const warnings = [...new Set([...title.warnings, ...body.warnings])];
+  if ((raw?.hiddenChars || 0) > HIDDEN_CHARS_NOTICE) {
+    warnings.push(`left out ${raw.hiddenChars} characters of page text that was not visible (a collapsed section or hidden text) — open the posting if the description looks incomplete`);
+  }
   return {
     url: finalUrl,
-    title: compactText(raw?.title || '', 300),
-    text: compactText(raw?.text || '', textCap),
+    title: compactText(title.text, 300),
+    text: compactText(body.text, textCap),
+    ...(warnings.length ? { warnings } : {}),
   };
 }
 
@@ -104,7 +115,7 @@ export function normalizeListing(anchors, finalUrl, max = DEFAULT_LISTING_MAX) {
   const jobs = [];
   const seen = new Set();
   for (const a of Array.isArray(anchors) ? anchors : []) {
-    const label = String(a?.label ?? '').replace(/\s+/g, ' ').trim();
+    const label = guardPosting(a?.label).text.replace(/\s+/g, ' ').trim();
     if (label.length < 3 || NAV_LABEL_STOPWORDS.has(label.toLowerCase())) continue;
 
     let url;
@@ -154,19 +165,9 @@ export function parseArgs(argv) {
 
 // Read the raw DOM inside the page: title, main visible text, and visible
 // anchors. Runs in the browser context; returns plain data only.
-async function readDom(page) {
+export async function readDom(page) {
   return page.evaluate(() => {
     const title = (document.querySelector('h1')?.innerText || document.title || '').trim();
-
-    // Main text: prefer <main>/[role=main]/<article>, else body; strip nav chrome.
-    const root =
-      document.querySelector('main, [role="main"], article') || document.body;
-    let text = '';
-    if (root) {
-      const clone = root.cloneNode(true);
-      clone.querySelectorAll('script, style, nav, header, footer, noscript').forEach((el) => el.remove());
-      text = clone.innerText || '';
-    }
 
     const anchors = Array.from(document.querySelectorAll('a[href]'))
       .filter((el) => {
@@ -177,7 +178,26 @@ async function readDom(page) {
       })
       .map((el) => ({ href: el.getAttribute('href') || '', label: (el.innerText || '').trim() }));
 
-    return { title, text, anchors };
+    // Main text: prefer <main>/[role=main]/<article>, else body; strip nav chrome.
+    // Read from the live, rendered element and after `anchors`, because this edits
+    // the page: innerText on a detached clone ignores CSS and returns text that is
+    // display:none, which is where a page hides instructions for an AI reader.
+    // Chrome is hidden, not removed: removing a <style> would reveal what it hides.
+    const root =
+      document.querySelector('main, [role="main"], article') || document.body;
+    let text = '';
+    let hiddenChars = 0;
+    if (root) {
+      root.querySelectorAll('nav, header, footer').forEach((el) => el.style.setProperty('display', 'none', 'important'));
+      root.querySelectorAll('details').forEach((el) => { el.open = true; });
+      text = root.innerText || '';
+      const all = root.cloneNode(true);
+      all.querySelectorAll('script, style, template, noscript, nav, header, footer').forEach((el) => el.remove());
+      const size = (s) => (s || '').replace(/\s+/g, '').length;
+      hiddenChars = Math.max(0, size(all.textContent) - size(text));
+    }
+
+    return { title, text, anchors, hiddenChars };
   });
 }
 

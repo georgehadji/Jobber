@@ -224,6 +224,7 @@ const SYSTEM_PATHS = [
   'liveness-api.mjs',
   'liveness-browser.mjs',
   'browser-extract.mjs',
+  'posting-guard.mjs',
   'analyze-patterns.mjs',
   'upskill.mjs',
   'skill-extract.mjs',

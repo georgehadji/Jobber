@@ -36,6 +36,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { TokenAccumulator, formatBreakdown } from './lib/token-tracker.mjs';
 import { readContextFile, parseScoreSummary, slugifyCompany } from './eval-runner.mjs';
+import { cleanPosting } from './posting-guard.mjs';
 
 const tracker = new TokenAccumulator();
 tracker.recordZeroToken('scan');
@@ -147,6 +148,7 @@ for (let i = 0; i < args.length; i++) {
   }
 }
 
+jdText = cleanPosting(jdText).trim();
 if (!jdText) {
   console.error('❌  No Job Description provided. Run with --help for usage.');
   process.exit(1);
