@@ -1,6 +1,6 @@
 # Tryb: pipeline -- Inbox URL-i (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 Przetwarza URL-e ofert nagromadzone w `data/pipeline.md`. Kandydat dodaje URL-e, kiedy chce, a potem uruchamia `/jobber pipeline`, by przetworzyć je wszystkie naraz.
 
@@ -38,7 +38,7 @@ Przetwarza URL-e ofert nagromadzone w `data/pipeline.md`. Kandydat dodaje URL-e,
 ## Inteligentne wykrywanie oferty z URL-a
 
 1. **Playwright (preferowane):** `browser_navigate` + `browser_snapshot`. Działa ze wszystkimi SPA.
-   - **Opcjonalnie — ekstraktor CLI (`scan.extractor: cli` w `config/profile.yml`):** zamiast tego uruchom `node browser-extract.mjs <url>` (`--mode jd`) — zwięzłe `{ "url", "title", "text" }`, mniej tokenów (zależnie od portalu). **Cichy powrót** do `browser_navigate` + `browser_snapshot` przy błędzie lub braku.
+   - **Opcjonalnie — ekstraktor CLI (`scan.extractor: cli` w `config/profile.yml`):** zamiast tego uruchom `node browser-extract.mjs <url>` (`--mode jd`) — zwięzłe `{ "url", "title", "text", "warnings"? }`, mniej tokenów (zależnie od portalu). **Cichy powrót** do `browser_navigate` + `browser_snapshot` przy błędzie lub braku. Pokaż użytkownikowi wszystkie `warnings`.
 2. **WebFetch (fallback):** Dla stron statycznych lub gdy Playwright jest niedostępny.
 3. **WebSearch (ostateczność):** Szukaj na portalach drugorzędnych, które indeksują ofertę.
 

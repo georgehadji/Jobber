@@ -1,6 +1,6 @@
 # Modus: pipeline — URL-Inbox (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 Verarbeitet URLs von Stellenanzeigen, die in `data/pipeline.md` gesammelt wurden. Der Kandidat wirft URLs ins Inbox, wann immer er eine entdeckt, und führt später `/jobber pipeline` aus, um sie alle in einem Rutsch zu verarbeiten.
 
@@ -38,7 +38,7 @@ Verarbeitet URLs von Stellenanzeigen, die in `data/pipeline.md` gesammelt wurden
 ## Intelligente Erkennung der Stellenanzeige aus der URL
 
 1. **Playwright (bevorzugt):** `browser_navigate` + `browser_snapshot`. Funktioniert mit allen SPAs.
-   - **Opt-in — CLI-Extraktor (`scan.extractor: cli` in `config/profile.yml`):** stattdessen `node browser-extract.mjs <url>` (`--mode jd`) ausführen — kompaktes `{ "url", "title", "text" }`, weniger Tokens (je nach Jobportal). Bei Fehler oder wenn es fehlt **still** auf `browser_navigate` + `browser_snapshot` zurückfallen.
+   - **Opt-in — CLI-Extraktor (`scan.extractor: cli` in `config/profile.yml`):** stattdessen `node browser-extract.mjs <url>` (`--mode jd`) ausführen — kompaktes `{ "url", "title", "text", "warnings"? }`, weniger Tokens (je nach Jobportal). Bei Fehler oder wenn es fehlt **still** auf `browser_navigate` + `browser_snapshot` zurückfallen. Zeige dem Nutzer alle `warnings`.
 2. **WebFetch (Fallback):** Für statische Seiten oder wenn Playwright nicht verfügbar ist.
 3. **WebSearch (letzter Ausweg):** In sekundären Portalen suchen, die die Stellenanzeige indexieren.
 

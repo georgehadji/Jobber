@@ -1,6 +1,6 @@
 # Mode: pipeline -- Inbox URL (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 Memproses URL lowongan yang menumpuk di `data/pipeline.md`. Kandidat menambahkan URL kapan pun ia mau lalu menjalankan `/jobber pipeline` untuk memproses semuanya sekaligus.
 
@@ -38,7 +38,7 @@ Memproses URL lowongan yang menumpuk di `data/pipeline.md`. Kandidat menambahkan
 ## Deteksi cerdas lowongan dari URL
 
 1. **Playwright (diutamakan):** `browser_navigate` + `browser_snapshot`. Berfungsi dengan semua SPA.
-   - **Opsional — ekstraktor CLI (`scan.extractor: cli` di `config/profile.yml`):** jalankan `node browser-extract.mjs <url>` (`--mode jd`) sebagai gantinya — `{ "url", "title", "text" }` ringkas, lebih sedikit token (bergantung portal). **Kembali diam-diam** ke `browser_navigate` + `browser_snapshot` jika gagal atau tidak ada.
+   - **Opsional — ekstraktor CLI (`scan.extractor: cli` di `config/profile.yml`):** jalankan `node browser-extract.mjs <url>` (`--mode jd`) sebagai gantinya — `{ "url", "title", "text", "warnings"? }` ringkas, lebih sedikit token (bergantung portal). **Kembali diam-diam** ke `browser_navigate` + `browser_snapshot` jika gagal atau tidak ada. Tampilkan setiap `warnings` kepada pengguna.
 2. **WebFetch (fallback):** Untuk halaman statis atau ketika Playwright tidak tersedia.
 3. **WebSearch (upaya terakhir):** Cari di portal sekunder yang mengindeks lowongan.
 

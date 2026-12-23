@@ -1,6 +1,6 @@
 # 模式: pipeline — 待处理 URL 收件箱 (第二大脑)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 用于批量处理记录在 `data/pipeline.md` 中的职位 URL 链接。候选人可以随时向待处理列表中追加抓取的岗位链接，然后运行 `/jobber pipeline` 一键自动化评估所有待投递机会。
 
@@ -47,7 +47,7 @@
 ## 智能解析 URL 职位描述
 
 1. **Playwright (首选)**：`browser_navigate` + `browser_snapshot`。能够稳定处理所有单页面应用 (SPA)。
-   - **可选 — CLI 提取器（`config/profile.yml` 中的 `scan.extractor: cli`）：** 改为运行 `node browser-extract.mjs <url>`（`--mode jd`）——紧凑的 `{ "url", "title", "text" }`，更少 token（因门户而异）。出错或缺失时**静默**回退到 `browser_navigate` + `browser_snapshot`。
+   - **可选 — CLI 提取器（`config/profile.yml` 中的 `scan.extractor: cli`）：** 改为运行 `node browser-extract.mjs <url>`（`--mode jd`）——紧凑的 `{ "url", "title", "text", "warnings"? }`，更少 token（因门户而异）。出错或缺失时**静默**回退到 `browser_navigate` + `browser_snapshot`。如有 `warnings`，请显示给用户。
 2. **WebFetch (备选)**：适用于静态页面，或在 Playwright 环境不可用时作为后备。
 3. **WebSearch (最终手段)**：在第三方招聘聚合平台上查找同名职位的快照。
 

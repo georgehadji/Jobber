@@ -1,6 +1,6 @@
 # النمط: pipeline — معالجة روابط الوظائف المنتظرة (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 معالجة وفحص روابط الوظائف المخزنة في صندوق الوارد بملف `data/pipeline.md`. يقوم المستخدم بإضافة روابط الفرص التي تسترعي انتباهه في أي وقت، ثم يقوم بتشغيل الأمر `/jobber pipeline` ليقوم النظام بمعالجتها وتقييمها بالكامل تلقائياً.
 
@@ -43,7 +43,7 @@
 ## الاستخراج الذكي لمتطلبات الوظيفة (JD) من الرابط
 
 1. **أداة Playwright (الخيار المفضل):** استخدام أداة التنقل وأخذ لقطة للصفحة (`browser_navigate` + `browser_snapshot`). تعمل بكفاءة عالية مع كافة تطبيقات الصفحة الواحدة (SPAs).
-   - **اختياري — أداة استخراج CLI (`scan.extractor: cli` في `config/profile.yml`):** شغّل `node browser-extract.mjs <url>` (`--mode jd`) بدلًا من ذلك — `{ "url", "title", "text" }` مضغوط، عدد توكنات أقل (حسب الموقع). عند الفشل أو الغياب **ارجع بصمت** إلى `browser_navigate` + `browser_snapshot`.
+   - **اختياري — أداة استخراج CLI (`scan.extractor: cli` في `config/profile.yml`):** شغّل `node browser-extract.mjs <url>` (`--mode jd`) بدلًا من ذلك — `{ "url", "title", "text", "warnings"? }` مضغوط، عدد توكنات أقل (حسب الموقع). عند الفشل أو الغياب **ارجع بصمت** إلى `browser_navigate` + `browser_snapshot`. اعرض أي `warnings` على المستخدم.
 2. **أداة WebFetch (الخيار الاحتياطي الأول):** للصفحات الساكنة أو عند عدم توفر Playwright في البيئة المحلية.
 3. **أداة WebSearch (الخيار الاحتياطي الأخير):** للبحث في المنصات الثانوية التي تقوم بنسخ وفهرسة الإعلان الأصلي للوظيفة.
 

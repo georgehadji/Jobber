@@ -1,6 +1,6 @@
 # Mode : pipeline -- Inbox d'URLs (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 Traite les URLs d'offres accumulees dans `data/pipeline.md`. Le candidat ajoute des URLs quand il veut et lance ensuite `/jobber pipeline` pour toutes les traiter d'un coup.
 
@@ -38,7 +38,7 @@ Traite les URLs d'offres accumulees dans `data/pipeline.md`. Le candidat ajoute 
 ## Detection intelligente de l'offre depuis l'URL
 
 1. **Playwright (prefere) :** `browser_navigate` + `browser_snapshot`. Fonctionne avec toutes les SPAs.
-   - **Option — extracteur CLI (`scan.extractor: cli` dans `config/profile.yml`) :** exécutez plutôt `node browser-extract.mjs <url>` (`--mode jd`) — `{ "url", "title", "text" }` compact, moins de tokens (selon le site). **Repli silencieux** vers `browser_navigate` + `browser_snapshot` en cas d'erreur ou d'absence.
+   - **Option — extracteur CLI (`scan.extractor: cli` dans `config/profile.yml`) :** exécutez plutôt `node browser-extract.mjs <url>` (`--mode jd`) — `{ "url", "title", "text", "warnings"? }` compact, moins de tokens (selon le site). **Repli silencieux** vers `browser_navigate` + `browser_snapshot` en cas d'erreur ou d'absence. Montrez tout `warnings` à l'utilisateur.
 2. **WebFetch (fallback) :** Pour les pages statiques ou quand Playwright n'est pas disponible.
 3. **WebSearch (dernier recours) :** Chercher sur des portails secondaires qui indexent l'offre.
 

@@ -1,6 +1,6 @@
 # Modus: pipeline - URL-inbox (tweede brein)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 Processen bieden URL's aan die zijn verzameld in `data/pipeline.md`. De kandidaat voegt URL's toe wanneer hij maar wil en voert vervolgens `/jobber pipeline` uit om ze allemaal in één keer te verwerken.
 
@@ -40,7 +40,7 @@ Processen bieden URL's aan die zijn verzameld in `data/pipeline.md`. De kandidaa
 ## Intelligente vacaturesdetectie via URL
 
 1. **Playwright (bij voorkeur):** `browser_navigate` + `browser_snapshot`. Werkt met alle SPA's en is de enige methode waarmee de actieve status van een vacature mag worden bevestigd.
-   - **Optie — CLI-extractor (`scan.extractor: cli` in `config/profile.yml`):** voer in plaats daarvan `node browser-extract.mjs <url>` (`--mode jd`) uit — `{ "url", "title", "text" }` compact, minder tokens (afhankelijk van de site). **Stille terugval** naar `browser_navigate` + `browser_snapshot` in geval van een fout of afwezigheid.
+   - **Optie — CLI-extractor (`scan.extractor: cli` in `config/profile.yml`):** voer in plaats daarvan `node browser-extract.mjs <url>` (`--mode jd`) uit — `{ "url", "title", "text", "warnings"? }` compact, minder tokens (afhankelijk van de site). **Stille terugval** naar `browser_navigate` + `browser_snapshot` in geval van een fout of afwezigheid. Toon eventuele `warnings` aan de gebruiker.
 2. **WebFetch (fallback):** Voor statische pagina's of wanneer Playwright niet beschikbaar is. Gebruik de inhoud alleen voor extractie en zet `**Verification:** unconfirmed` in het rapport, of `**Verification:** unconfirmed (batch mode)` bij headless batchverwerking.
 3. **WebSearch (laatste redmiddel):** Zoek op secundaire portals die de vacature indexeren. Gebruik zoekresultaten nooit als bevestiging dat de vacature actief is en zet `**Verification:** unconfirmed` in het rapport, of `**Verification:** unconfirmed (batch mode)` bij headless batchverwerking.
 

@@ -1,6 +1,6 @@
 # モード: pipeline -- URL Inbox (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
 
 `data/pipeline.md` に保存された job URLs を処理する。ユーザーはいつでも URL を追加し、後から `/jobber pipeline` を実行してまとめて処理する。
 
@@ -59,7 +59,7 @@ Pending lines are `- [ ] {url} | {company} | {title} | {location}`. Scanner は 
 ## Intelligent JD detection from URL
 
 1. **Playwright (preferred):** `browser_navigate` + `browser_snapshot`. すべての SPA で動く。
-   - **オプション — CLI 抽出 (`config/profile.yml` の `scan.extractor: cli`):** 代わりに `node browser-extract.mjs <url>`（`--mode jd`）を実行 — コンパクトな `{ "url", "title", "text" }`、トークン数が少ない（ポータル依存）。エラー時や未導入時は**静かに** `browser_navigate` + `browser_snapshot` へフォールバック。
+   - **オプション — CLI 抽出 (`config/profile.yml` の `scan.extractor: cli`):** 代わりに `node browser-extract.mjs <url>`（`--mode jd`）を実行 — コンパクトな `{ "url", "title", "text", "warnings"? }`、トークン数が少ない（ポータル依存）。エラー時や未導入時は**静かに** `browser_navigate` + `browser_snapshot` へフォールバック。`warnings` があればユーザーに示す。
 2. **WebFetch (fallback):** Static pages または Playwright が unavailable な場合。
 3. **WebSearch (last resort):** JD を index している secondary portals で検索。
 
