@@ -1,12 +1,12 @@
 # Mode: pipeline -- Inbox URL (Second Brain)
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
 
 Memproses URL lowongan yang menumpuk di `data/pipeline.md`. Kandidat menambahkan URL kapan pun ia mau lalu menjalankan `/jobber pipeline` untuk memproses semuanya sekaligus.
 
 ## Alur kerja
 
-1. **Baca** `data/pipeline.md` -> temukan item `- [ ]` di bagian "Menunggu" / "Pending" / "Pendientes"
+1. **Baca** `data/pipeline.md` -> temukan item `- [ ]` di bagian "Menunggu" / "Pending" / "Pendientes". Jalankan dulu `node deadlines.mjs --expire --summary`: baris yang tanggal `closes:`-nya sudah lewat dipindahkan ke "Diproses", dan lowongan yang tutup dalam 7 hari ditampilkan. Proses itu lebih dulu dan salin tanggalnya ke `closing_date` di laporan.
 2. **Untuk setiap URL yang menunggu**:
    a. Pesan `REPORT_NUM` urut berikutnya secara atomik dengan menjalankan `node reserve-report-num.mjs` (dan lepas sentinel dengan menjalankan `node reserve-report-num.mjs --release <num>` setelah report ditulis)
    b. **Ekstrak lowongan** dengan Playwright (`browser_navigate` + `browser_snapshot`) -> WebFetch -> WebSearch

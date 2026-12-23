@@ -1,12 +1,12 @@
 # Modo: pipeline -- Bandeja de URLs (Second Brain)
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
 
 Procesa las URLs de ofertas acumuladas en `data/pipeline.md`. El candidato añade URLs cuando quiere y luego lanza `/jobber pipeline` para procesarlas todas de una vez.
 
 ## Workflow
 
-1. **Leer** `data/pipeline.md` -> encontrar los ítems `- [ ]` en la sección "Pendientes" / "Pending" / "En attente"
+1. **Leer** `data/pipeline.md` -> encontrar los ítems `- [ ]` en la sección "Pendientes" / "Pending" / "En attente". Antes, ejecuta `node deadlines.mjs --expire --summary`: mueve a "Procesadas" las filas cuya fecha `closes:` ya pasó y muestra las ofertas que cierran en 7 días. Procesa esas primero y copia la fecha a `closing_date` en el informe.
 2. **Para cada URL pendiente**:
    a. Reservar el siguiente `REPORT_NUM` secuencial de forma atómica ejecutando `node reserve-report-num.mjs` (y liberar el sentinel ejecutando `node reserve-report-num.mjs --release <num>` una vez escrito el report)
    b. **Extraer la oferta** con Playwright (`browser_navigate` + `browser_snapshot`) -> WebFetch -> WebSearch

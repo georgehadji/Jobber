@@ -1,12 +1,12 @@
 # Mod: pipeline — İlan Gelen Kutusu
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
 
 `data/pipeline.md` dosyasına biriktirilen iş ilanı URL'lerini işler. İstediğin zaman URL ekle, hazır olduğunda `/jobber pipeline` komutunu çalıştır.
 
 ## İş Akışı
 
-1. **Oku** `data/pipeline.md` → "Bekleyenler" bölümündeki `- [ ]` satırlarını bul
+1. **Oku** `data/pipeline.md` → "Bekleyenler" bölümündeki `- [ ]` satırlarını bul. Önce `node deadlines.mjs --expire --summary` çalıştır: `closes:` tarihi geçmiş satırları "İşlenenler" bölümüne taşır ve 7 gün içinde kapanacak ilanları gösterir. Önce onları işle ve tarihi rapordaki `closing_date` alanına kopyala.
 2. **Her bekleyen URL için:**
    a. Sıradaki `REPORT_NUM` değerini atomik olarak rezerve etmek üzere `node reserve-report-num.mjs` komutunu çalıştır (ve rapor yazıldıktan sonra `node reserve-report-num.mjs --release <num>` çalıştırarak sentineli serbest bırak)
    b. **İlan içeriğini çek:** Playwright (browser_navigate + browser_snapshot) → WebFetch → WebSearch. **Playwright kullanılmadıysa** (toplu/headless mod veya yedek yola düşüldüyse) rapor başlığına `**Doğrulama:** doğrulanmamış (toplu mod)` etiketini ekle.

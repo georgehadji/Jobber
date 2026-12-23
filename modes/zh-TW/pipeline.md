@@ -1,12 +1,12 @@
 # 模式: pipeline — 待處理 URL 收件匣（第二大腦）
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
 
 用於批次處理記錄在 `data/pipeline.md` 中的職缺 URL。求職者可以隨時把看到的職缺連結丟進待處理清單，之後執行 `/jobber pipeline` 一次自動評估所有機會。
 
 ## 即時工作流程
 
-1. **讀取資料**：分析 `data/pipeline.md`，找出 "Pending" 區塊下所有標記為 `- [ ]` 的待處理項目。
+1. **讀取資料**：分析 `data/pipeline.md`，找出 "Pending" 區塊下所有標記為 `- [ ]` 的待處理項目。先執行 `node deadlines.mjs --expire --summary`：它會把 `closes:` 日期已過的項目移到 "Processed"，並列出 7 天內截止的職缺。請優先處理這些職缺，並將日期填入報告的 `closing_date`。
 2. **逐一處理**：對每一個未處理的 URL：
    a. **計算新報告編號**：掃描 `reports/` 目錄，找出目前最大的三位數字前綴並加 1，作為 `REPORT_NUM`。
    b. **擷取職缺描述 (JD)**：首選 Playwright（透過 `browser_navigate` + `browser_snapshot`）渲染網頁擷取；次選 `WebFetch` 抓取靜態文字；最後以 `WebSearch` 搜尋同名職缺的快照。

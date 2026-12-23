@@ -1,6 +1,6 @@
 # モード: pipeline -- URL Inbox (Second Brain)
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
 
 `data/pipeline.md` に保存された job URLs を処理する。ユーザーはいつでも URL を追加し、後から `/jobber pipeline` を実行してまとめて処理する。
 
@@ -20,7 +20,7 @@ Per-URL loop の前に、zero-token liveness checker で pending URLs をまと�
 
 ## Workflow
 
-1. **Read** `data/pipeline.md` → "Pending" section の `- [ ]` items を探す。最初に上の **Liveness sweep** を実行し、expired entries を落としてから続行する。
+1. **Read** `data/pipeline.md` → "Pending" section の `- [ ]` items を探す。最初に上の **Liveness sweep** を実行し、expired entries を落としてから続行する。その前に `node deadlines.mjs --expire --summary` を実行する。`closes:` の日付を過ぎた行を "Processed" に移し、7 日以内に締め切られる求人を表示する。それらを先に処理し、日付をレポートの `closing_date` に写す。
 2. **For each surviving pending URL**:
    a. `node reserve-report-num.mjs` を実行して次の `REPORT_NUM` を atomically claim する（report が書き込まれたら `node reserve-report-num.mjs --release <num>` で sentinel を release）
    b. **Extract JD** using Playwright（browser_navigate + browser_snapshot）→ WebFetch → WebSearch

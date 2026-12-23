@@ -1,12 +1,12 @@
 # 모드: pipeline -- URL Inbox (Second Brain)
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
 
 `data/pipeline.md`에 쌓인 채용 공고 URL을 처리합니다. 후보자는 원할 때 URL을 추가하고, 이후 `/jobber pipeline`을 실행해 한 번에 처리합니다.
 
 ## Workflow
 
-1. **읽기** `data/pipeline.md` -> "대기" / "Pending" / "Pendientes" 섹션의 `- [ ]` item 찾기
+1. **읽기** `data/pipeline.md` -> "대기" / "Pending" / "Pendientes" 섹션의 `- [ ]` item 찾기. 먼저 `node deadlines.mjs --expire --summary`를 실행한다. `closes:` 날짜가 지난 행을 "처리 완료"로 옮기고 7일 안에 마감되는 공고를 보여준다. 그 공고부터 처리하고 날짜를 리포트의 `closing_date`에 복사한다.
 2. **각 대기 URL에 대해**:
    a. `node reserve-report-num.mjs`를 실행해 다음 sequential `REPORT_NUM`을 atomic하게 예약합니다(report 작성 후 `node reserve-report-num.mjs --release <num>`으로 sentinel 해제).
    b. **공고 추출**: Playwright(`browser_navigate` + `browser_snapshot`) -> WebFetch -> WebSearch
