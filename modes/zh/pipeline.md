@@ -1,6 +1,6 @@
 # 模式: pipeline — 待处理 URL 收件箱 (第二大脑)
 
-<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 用于批量处理记录在 `data/pipeline.md` 中的职位 URL 链接。候选人可以随时向待处理列表中追加抓取的岗位链接，然后运行 `/jobber pipeline` 一键自动化评估所有待投递机会。
 

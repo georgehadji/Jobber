@@ -1,6 +1,6 @@
 # 모드: pipeline -- URL Inbox (Second Brain)
 
-<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 `data/pipeline.md`에 쌓인 채용 공고 URL을 처리합니다. 후보자는 원할 때 URL을 추가하고, 이후 `/jobber pipeline`을 실행해 한 번에 처리합니다.
 

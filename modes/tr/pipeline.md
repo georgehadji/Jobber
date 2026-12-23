@@ -1,6 +1,6 @@
 # Mod: pipeline — İlan Gelen Kutusu
 
-<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 `data/pipeline.md` dosyasına biriktirilen iş ilanı URL'lerini işler. İstediğin zaman URL ekle, hazır olduğunda `/jobber pipeline` komutunu çalıştır.
 

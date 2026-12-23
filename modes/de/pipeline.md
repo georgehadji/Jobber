@@ -1,6 +1,6 @@
 # Modus: pipeline — URL-Inbox (Second Brain)
 
-<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Verarbeitet URLs von Stellenanzeigen, die in `data/pipeline.md` gesammelt wurden. Der Kandidat wirft URLs ins Inbox, wann immer er eine entdeckt, und führt später `/jobber pipeline` aus, um sie alle in einem Rutsch zu verarbeiten.
 

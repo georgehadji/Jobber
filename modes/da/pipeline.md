@@ -1,6 +1,6 @@
 # Mode: pipeline -- URL-indbakke (Second Brain)
 
-<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Behandler URL'er til opslag, der er samlet i `data/pipeline.md`. Kandidaten tilføjer URL'er, når han vil, og kører derefter `/jobber pipeline` for at behandle dem alle på én gang.
 

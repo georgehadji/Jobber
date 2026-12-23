@@ -1,6 +1,6 @@
 # Modus: pipeline - URL-inbox (tweede brein)
 
-<!-- jobber-source-sha: 250859ba74b347bd546ced3835faa4b66b2d29e3 -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Processen bieden URL's aan die zijn verzameld in `data/pipeline.md`. De kandidaat voegt URL's toe wanneer hij maar wil en voert vervolgens `/jobber pipeline` uit om ze allemaal in één keer te verwerken.
 
