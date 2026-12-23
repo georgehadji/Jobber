@@ -243,10 +243,10 @@ Availability + any gap acknowledgments the user chose to include (Step 5).
 Only if user confirmed inclusion in Step 5. Written in that language. Italic in PDF.
 ```
 
-**Copied-phrase check (before you show the draft, and again after every edit).** Write the JD to `jds/{slug}.md` if it is not a file yet, and the letter to a scratch file. Then run:
+**Copied-phrase check (before you show the draft, and again after every edit).** Write the JD to `jds/{company-slug}-{role-slug}.md`. If the JD is already a file (a `local:jds/...` entry), use that one. If the name is taken, open the file: use it only if it holds this same posting, else pick another name and leave the old file as it is. Write the letter to a scratch file, as plain UTF-8 text. Then run:
 
 ```bash
-node copied-phrases.mjs {letter-file} jds/{slug}.md --summary
+node copied-phrases.mjs {letter-file} {jd-file} --summary
 ```
 
 It lists every run of 5 or more words that the letter shares with the JD and `cv.md` does not contain. If the candidate's CV is another file, add `--own {that file}`. For each run:

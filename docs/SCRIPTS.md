@@ -767,7 +767,8 @@ node detect-reposts.mjs --summary
 Lists every run of 5 or more words that a draft (cover letter, email) shares with
 the job posting. A phrase that also stands in `cv.md` or `article-digest.md` is the
 candidate's own and is not listed. No network. It exits 0 also when it finds
-something, and 1 when it could not compare the two files.
+something, and 1 when it could not compare the two files. HTML and Markdown links
+are read as their text. Word, PDF and UTF-16 files are refused: save the text first.
 
 ```bash
 node copied-phrases.mjs letter.md jds/acme.md --summary

@@ -27,6 +27,19 @@ eq('...but not when the CV only holds it split over two files', phrases('ships f
 eq('Greek', phrases('Είμαι υπεύθυνος για την ανάπτυξη νέων προϊόντων στην Αθήνα.', 'Θα είστε ΥΠΕΎΘΥΝΟΣ για την ανάπτυξη νέων προϊόντων.'), ['υπεύθυνος για την ανάπτυξη νέων προϊόντων']);
 eq('Chinese, which has no spaces', [phrases('我负责机器学习平台的建设和运营工作', '你将负责机器学习平台的建设和运营').length, phrases('我做过数据分析', '你将负责机器学习平台的建设和运营').length], [1, 0]);
 
+// Each posting holds the same sentence; only the markup differs.
+const LETTER = "Here I'd own the product roadmap, and we're shaping café & bar über all teams.";
+const LIFTED = ["own the product roadmap, and we're shaping café & bar über all teams"];
+for (const [label, posting] of [
+  ['plain text (control)', "own the product roadmap and we're shaping café & bar über all teams"],
+  ['HTML tags, also over two lines', '<p>own the <b>product</b> roadmap and we’re <a\n href="https://x.co/a b">shaping</a> café <!-- old text -->&amp; bar über all teams</p>'],
+  ['HTML entities', 'own the product&nbsp;roadmap &ndash; and we&rsquo;re shaping caf&eacute; &amp; bar &uuml;ber all teams'],
+  ['a page escaped as a whole', '&lt;p&gt;own the &lt;b&gt;product&lt;/b&gt; roadmap and we&#39;re shaping&amp;nbsp;café &amp;amp; bar über all teams&lt;/p&gt;'],
+  ['Markdown links and bare addresses', "own the [product](https://x.co/a_(b) \"our product\") roadmap and [we're](/team) shaping [café][1] & bar https://x.co/bar über all teams"],
+]) eq(`a copy is found through ${label}`, phrases(LETTER, posting), LIFTED);
+eq('a letter with markup matches a plain posting', phrases('I <b>own</b> the [product](https://x.co) roadmap here', 'own the product roadmap here').length, 1);
+eq('a bare < is text, not a tag', phrases('teams of < 30 people that ship > 5 releases', 'teams of < 30 people that ship > 5 releases'), ['teams of < 30 people that ship > 5 releases']);
+
 // ── command line ─────────────────────────────────────────────────────────
 let dir = '';
 try {
@@ -36,6 +49,11 @@ try {
   writeFileSync(join(dir, 'clean.md'), 'My last project cut the loading time of our web shop in half.');
   writeFileSync(join(dir, 'cv.md'), own[0]);
   writeFileSync(join(dir, 'empty.md'), '\n');
+  writeFileSync(join(dir, 'bom.md'), '\uFEFFI like a team that ships fast and learns from every release.');
+  writeFileSync(join(dir, 'utf16.md'), '\uFEFFI like a team that ships fast and learns from every release.', 'utf16le');
+  writeFileSync(join(dir, 'utf16-no-bom.md'), 'I like a team that ships fast and learns from every release.', 'utf16le');
+  writeFileSync(join(dir, 'letter.docx'), Buffer.concat([Buffer.from('PK\x03\x04\x14\0\x06\0'), Buffer.from('one two three four five six seven')]));
+  writeFileSync(join(dir, 'letter.pdf'), '%PDF-1.4\none two three four five six seven');
 } catch (e) {
   warn(`could not build the command line fixture: ${e.message}`);
   dir = '';
@@ -55,6 +73,12 @@ if (dir) {
   };
   refused('an empty posting is refused, not called clean', 'empty.md has fewer than 5 words', 'copied.md', 'empty.md');
   refused('an empty draft is refused too', 'empty.md has fewer than 5 words', 'empty.md', 'posting.md');
+  eq('a UTF-8 file with a byte order mark is read', cli('bom.md', 'posting.md', '--summary', '--own', 'clean.md'), [0, ['Copied from the posting (5 or more words in a row):', found]]);
+  for (const f of ['utf16.md', 'utf16-no-bom.md', 'letter.docx', 'letter.pdf']) {
+    refused(`${f} is refused as a draft, not called clean`, `${f} is not a plain UTF-8 text file`, f, 'posting.md');
+    refused(`${f} is refused as a posting`, `${f} is not a plain UTF-8 text file`, 'copied.md', f);
+  }
+  refused("a Word file is refused as the candidate's own text", 'letter.docx is not a plain UTF-8 text file', 'copied.md', 'posting.md', '--own', 'letter.docx');
   refused('a missing file is refused', 'ENOENT', 'copied.md', 'nope.md');
   refused('a mistyped option is refused', '--sumary', 'copied.md', 'posting.md', '--sumary');
   refused('one file is not enough', 'needs a draft file and a posting file', 'copied.md');
