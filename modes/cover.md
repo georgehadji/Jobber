@@ -82,29 +82,28 @@ Wait for the user to confirm, correct, or add to the research before proceeding.
 
 ## Step 4 — Keyword extraction
 
-Extract the top 8-10 exact phrases the company uses in the JD. Separate into two groups:
+Extract the top 8-10 terms that matter in the JD. Separate into two groups:
 
-**ATS-critical** — exact terms likely scanned by automated systems:
-- Role-specific titles, tool names, methodology names
+**Hard keywords (keep exact)** — terms automated systems scan for:
+- Role titles, tool names, methodology names, certifications, laws and standards
+- Product and domain nouns as the company names them
 
-**Human trust signals** — language that shows you read the actual posting:
-- Action verbs the company uses ("own", "drive", "define")
-- Product/domain nouns as the company names them
-- Outcome language ("business impact", "time to insight")
-- Team framing ("embedded in", "partner with")
+**Themes (say in the candidate's own words)** — what the company cares about:
+- What they want owned or changed, which outcome counts, how the team works
+- Note the idea, not the sentence. A letter that repeats the posting's phrases reads as copied, and shows nothing about the candidate
 
 Present to the user:
 
 ```text
-Keywords I'll mirror from the JD:
+From the JD:
 
-ATS-critical:
+Hard keywords, kept exact:
   • [keyword]
   • [keyword]
 
-Language signals:
-  • [phrase]
-  • [phrase]
+Themes, in your own words:
+  • [idea]
+  • [idea]
 
 Anything missing or wrong? I'll use this list when drafting.
 ```
@@ -112,10 +111,10 @@ Anything missing or wrong? I'll use this list when drafting.
 Wait for confirmation or corrections before proceeding.
 
 **Application rules (enforced during drafting):**
-- Mirror their vocabulary, not their structure
-- Content stays from cv.md — only vocabulary shifts
+- Only the hard keywords are copied. Never lift a run of 5 or more words from the JD; Step 8 checks this
+- Content stays from cv.md — only the hard keywords come from the JD
 - Fit naturally or don't use — if a keyword can't be woven in, flag it post-generation
-- Apply to: opening, profile intro, achievements (vocabulary only), problems section
+- Apply to: opening, profile intro, achievements (keywords only), problems section
 - Do NOT apply to: why-this-role angle (user's own words), closing
 - Use each keyword once — never repeat for density
 
@@ -197,7 +196,7 @@ Select 4-5 achievement bullets from `cv.md` only (`article-digest.md` may be rea
 2. Score each against the JD's top 3-4 required competencies
 3. Pick the 4-5 highest-scoring, with at least one metric per bullet
 4. Use the exact wording and metrics from cv.md — never paraphrase or invent
-5. Apply keyword mirroring from Step 4 to the vocabulary around each bullet (not the metrics)
+5. Use the hard keywords from Step 4 in the words around each bullet (not the metrics)
 
 Format: `**Bold lead phrase,** one sentence of impact with metric.` This describes the *rendered* bullet only — the `lead` value in the JSON payload (Step 9) must be a bare phrase with no trailing punctuation; `generate-cover-letter.mjs` appends the comma automatically when building the bullet.
 
@@ -221,7 +220,7 @@ Cover Letter: [Role Title]
 Address the named hiring manager if known, e.g. "Dear Jane Smith,". Omit if no name.
 
 [Opening — 2 sentences]
-Why applying + functional summary. Derived from Angle A. Uses JD mirror vocabulary.
+Why applying + functional summary. Derived from Angle A. Uses the hard keywords from Step 4.
 
 [Profile introduction — 1 paragraph]
 Years of experience, current/most recent role, domain. Read from cv.md summary.
@@ -243,6 +242,19 @@ Availability + any gap acknowledgments the user chose to include (Step 5).
 [Language closing — if applicable]
 Only if user confirmed inclusion in Step 5. Written in that language. Italic in PDF.
 ```
+
+**Copied-phrase check (before you show the draft, and again after every edit).** Write the JD to `jds/{company-slug}-{role-slug}.md`. If the JD is already a file (a `local:jds/...` entry), use that one. If the name is taken, open the file: use it only if it holds this same posting, else pick another name and leave the old file as it is. Write the letter to a scratch file, as plain UTF-8 text. Then run:
+
+```bash
+node copied-phrases.mjs {letter-file} {jd-file} --summary
+```
+
+It lists every run of 5 or more words that the letter shares with the JD and `cv.md` does not contain. If the candidate's CV is another file, add `--own {that file}`. For each run:
+- The role title, a plain list of tools, or the exact name of a product, certification or law: keep it.
+- Anything else: say it in the candidate's own words, without adding a claim, and run the check again.
+- A sentence the user wrote or asked for: keep it, and tell them it matches the posting.
+
+If the JD text is not available, say that the check was not run.
 
 End the draft with: "How does this read? Once you approve I'll generate the PDF."
 
@@ -375,6 +387,6 @@ When invoked as `/jobber cover {slug}`:
 
 1. Find the matching report in `reports/` by slug
 2. Extract the `## Cover Letter Draft` section — use it as a pre-populated starting point for the draft
-3. Run all steps as normal (research, keywords, prompts, gaps) — the draft is a starting point, not the final output
+3. Run all steps as normal (research, keywords, prompts, gaps, copied-phrase check) — the draft is a starting point, not the final output. Its "JD keywords to mirror" list can hold whole phrases: sort them with the Step 4 rules first
 4. When presenting the draft in Step 8, show what was auto-generated and what was changed based on the user's answers
 5. After PDF generation, update the report's `## Cover Letter Draft` section with a note: `PDF generated: output/{path} on {date}`
