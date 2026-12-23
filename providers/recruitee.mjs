@@ -76,7 +76,7 @@ export default {
  *
  * @param {any} json
  * @param {string} companyName
- * @returns {Array<{title: string, url: string, company: string, location: string}>}
+ * @returns {Array<{title: string, url: string, company: string, location: string, closesAt?: string}>}
  */
 export function parseRecruiteeResponse(json, companyName) {
   const offers = compact(json?.offers);
@@ -107,6 +107,7 @@ export function parseRecruiteeResponse(json, companyName) {
 
     return {
       title: j.title || '',
+      ...(j.close_at ? { closesAt: j.close_at } : {}),
       url,
       location,
       company: companyName,

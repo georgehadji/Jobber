@@ -42,6 +42,7 @@ All scripts live in the project root as `.mjs` modules. Most are exposed via
 | `npm run cover-letter` | `generate-cover-letter.mjs` | Render a cover-letter JSON payload to PDF |
 | `npm run verify:portals` | `verify-portals.mjs` | Probe ATS endpoints to confirm portals.yml slugs resolve (network) |
 | `npm run reposts` | `detect-reposts.mjs` | Flag re-listed (ghost) postings from scan history |
+| `npm run deadlines` | `deadlines.mjs` | List roles that close soon or have already closed |
 | `npm run gemini:eval` | `gemini-eval.mjs` | Evaluate a JD with Google Gemini (free-tier alternative) |
 | `npm run ollama:eval` | `ollama-eval.mjs` | Evaluate a JD with a local Ollama model |
 | `npm run openai:eval` | `openai-eval.mjs` | Evaluate a JD via any OpenAI-compatible endpoint |
@@ -757,6 +758,23 @@ within a 90-day window — a strong ghost-job / re-listing signal.
 npm run reposts                 # JSON
 node detect-reposts.mjs --summary
 ```
+
+---
+
+## deadlines
+
+Lists roles that close within 7 days and roles that have already closed. Reads
+the `closes:` segment of pending rows in `data/pipeline.md`, and `closing_date`
+in the report of every tracker row that is still `Evaluated`. No network.
+
+```bash
+npm run deadlines                       # JSON
+node deadlines.mjs --summary --days 14
+node deadlines.mjs --expire             # move closed inbox rows to Processed
+```
+
+A role counts as closed one full day after its date, because midnight here can
+still be the closing day elsewhere. `--expire` never changes the tracker.
 
 ---
 

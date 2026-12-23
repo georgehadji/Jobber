@@ -6,6 +6,8 @@ Process job URLs stored in `data/pipeline.md`. The user adds URLs at any time an
 
 **Run this before processing any URLs.** Entries added by the scanner in headless/batch mode carry `**Verification:** unconfirmed (batch mode)` because Playwright was unavailable at scan time — they were never checked for liveness. Without a sweep, dead postings reach evaluation one tab at a time, burning time and tokens on phantom roles (a single inbox of 8 stale URLs produces 8 wasted evaluations).
 
+**Closing dates first.** Run `node deadlines.mjs --expire --summary` (no network, no tokens). It moves pending rows whose `closes:` date has passed to "Processed", and lists roles that close within 7 days. Show that list to the user, and process those inbox rows before the others.
+
 Sweep all pending URLs in one batch with the zero-token liveness checker before the per-URL loop:
 
 1. Collect every `- [ ]` URL from the "Pending" section into a temp file (one URL per line).
@@ -77,13 +79,17 @@ read as having empty values for the missing trailing columns.
 
 Beyond the positional cells, rows may carry optional **labeled** segments —
 `| {label}: {value}` — that ride on any row shape (bare URL, 3-, 4-, or 5-column),
-because the `{label}:` prefix identifies them regardless of column position. Three
+because the `{label}:` prefix identifies them regardless of column position. These
 are defined:
 
 - `| posted: {YYYY-MM-DD}` — the posting date, when the provider's API exposed one
   (`offer.postedAt`). The scanner writes it so freshness is visible at triage time
   without re-fetching the ATS. Rows from providers with no posting date simply omit
   the segment.
+- `| closes: {YYYY-MM-DD}` — the last day to apply, when the employer published one
+  (`offer.closesAt`). Copy it to `closing_date` in the report's Machine Summary, so
+  `deadlines.mjs` keeps tracking the role after the row leaves the inbox. Add the
+  segment by hand when you know the date of a row that lacks it.
 - `| trust: {score}` — optionally `| trust: {score} {flag,flag}` — the scanner's
   legitimacy signal, written **only when a posting is flagged** (`offer.trustScore
   < 100`): the 0–100 trust score, followed (when the validator recorded any
@@ -117,7 +123,7 @@ are defined:
   (`- [ ] {url} | {company} | {title} | note: curated shortlist` is valid). The
   deterministic scanner never sets it.
 
-When more than one is present the order is `posted:` → `trust:` → `history:` → `employer-board:` → `note:`. Treat
+When more than one is present the order is `posted:` → `closes:` → `trust:` → `history:` → `employer-board:` → `note:`. Treat
 them as hints when triaging; none changes how you process the URL.
 
 ## Intelligent JD detection from URL

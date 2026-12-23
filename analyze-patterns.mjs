@@ -55,6 +55,8 @@ const MACHINE_SUMMARY_FIELDS = new Set([
   // Work-authorization / visa-sponsorship tier from Block A (report + Machine
   // Summary only). Allowlisted so it round-trips; no consumer logic yet.
   'work_auth',
+  // Read by deadlines.mjs; allowlisted here so it round-trips.
+  'closing_date',
 ]);
 
 // --- CLI args ---

@@ -51,6 +51,7 @@ Also show statistics:
 - % with PDF generated
 - % with report generated
 - If `data/salary-observations.tsv` has confirmed `actual` observations, include the output of `node salary-gap.mjs --summary` (advertised→actual gaps, desired attainment)
+- Show the output of `node deadlines.mjs --summary` first when it lists anything: roles evaluated but not applied to that close within 7 days, and those already closed. Suggest `Discarded` for a closed one, and change it only when the user agrees
 - If the tracker has Applied-or-beyond rows, include the output of `node funnel-velocity.mjs --summary` (funnel rates vs market benchmarks, in-flight waits, stage velocity once `data/status-log.tsv` has data). Keep its honesty framing intact: the selection-bias note on above-range rates, censored counts next to medians, and no multiplier claims the script itself didn't print
 
 For the full lifetime stats view (cumulative funnel, scanner totals, portal

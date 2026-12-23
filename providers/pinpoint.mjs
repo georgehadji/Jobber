@@ -93,7 +93,7 @@ export default {
  *
  * @param {any} json
  * @param {string} companyName
- * @returns {Array<{title: string, url: string, company: string, location: string}>}
+ * @returns {Array<{title: string, url: string, company: string, location: string, closesAt?: string}>}
  */
 export function parsePinpointResponse(json, companyName) {
   const postings = json?.data;
@@ -123,7 +123,7 @@ export function parsePinpointResponse(json, companyName) {
       const province = typeof loc.province === 'string' ? loc.province.trim() : '';
       const location = name || [city, province].filter(Boolean).join(', ');
 
-      return { title, url, location, company: companyName };
+      return { title, url, location, company: companyName, ...(j.deadline_at ? { closesAt: j.deadline_at } : {}) };
     })
     .filter(Boolean);
 }
