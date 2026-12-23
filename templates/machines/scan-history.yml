@@ -25,7 +25,7 @@
 # (STATE-MACHINES-PLAN M13 says "unless recheckAfterDays is set"; the code does not do that.)
 # PERMANENT_SCAN_HISTORY_STATUSES in scan.mjs (invalid_url, blocked_host) is therefore redundant with
 # the `status !== 'added'` rule. Only `cooldown:` rows lapse, by their own date, and `unreachable`
-# rows never dedup alone (seenUrlsFromHistory: 3 failures spanning 2+ days). Before `unreachable`
+# rows never dedup alone (seenUrlsFromHistory: 3 failures in a row spanning 2+ days). Before `unreachable`
 # existed the scan agent recorded a failed fetch as skipped_expired; those old rows stay permanent.
 id: scan-history
 persisted_in: data/scan-history.tsv (status column, col 6)
@@ -74,7 +74,7 @@ states:
   - id: unreachable
     label: unreachable
     terminal: false
-    description: The scan agent could not open the page (timeout, 403, bot check), so nothing is known about the posting. Retried on later scans; deduped only once the URL has 3 such rows spanning 2 or more days
+    description: The scan agent could not open the page (timeout, 403, bot check), so nothing is known about the posting. Retried on later scans; deduped only once the URL has 3 such rows in a row spanning 2 or more days
 transitions:
   # `added` can only change when recheck_after_days lapses and the URL is dispositioned again.
   added: [skipped_expired, skipped_no_apply_control, skipped_invalid_url, skipped_blocked_host, cooldown, unreachable]

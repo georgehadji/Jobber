@@ -991,7 +991,7 @@ export function normalizeUrlForDedup(url) {
 }
 
 // A posting that could not be opened is retried until it has failed this many
-// times over at least this many days, then treated as seen (modes/scan.md 7.5).
+// times in a row over at least this many days, then treated as seen (modes/scan.md 7.5).
 const UNREACHABLE_MAX_ATTEMPTS = 3;
 const UNREACHABLE_MIN_SPAN_DAYS = 2;
 
@@ -1010,8 +1010,12 @@ export function seenUrlsFromHistory(text, policy = {}) {
     const [url, firstSeen, , , , status = SCAN_STATUS.ADDED] = line.split('\t');
     if (!url) continue;
     const key = normalizeUrlForDedup(url);
+    if (status === SCAN_STATUS.UNREACHABLE) {
+      failedDates.set(key, [...(failedDates.get(key) || []), firstSeen]);
+      continue;
+    }
+    failedDates.delete(key); // rows are in append order: it opened, so older failures are over
     if (shouldDedupScanHistoryRow({ firstSeen, status }, policy)) seen.add(key);
-    else if (status === SCAN_STATUS.UNREACHABLE) failedDates.set(key, [...(failedDates.get(key) || []), firstSeen]);
     else recheckEligible++;
   }
   for (const [key, dates] of failedDates) {

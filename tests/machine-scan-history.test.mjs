@@ -109,6 +109,10 @@ const skippedTokens = text => [...new Set([...text.matchAll(/\bskipped_[a-z_]+\b
     seen(['2026-01-01', 'unreachable'], ['2026-01-01', 'unreachable'], ['2026-01-02', 'unreachable']),
   ], [1, 0, 0]);
   eq('failures of different URLs are counted apart', seen(['2026-01-01', 'unreachable'], ['2026-01-05', 'unreachable', 'https://a.co/jobs/2'], ['2026-01-09', 'unreachable']), 0);
+  {
+    const rows = (...statuses) => seenUrlsFromHistory(hist(...statuses.map((s, i) => [`2026-01-0${i + 1}`, s])), { recheckAfterDays: 30, today: '2026-12-01' }).seen.size;
+    eq('a successful open resets the failure count; three in a row still give up (control)', [rows('unreachable', 'unreachable', 'added', 'unreachable'), rows('unreachable', 'unreachable', 'unreachable'), rows('added', 'unreachable', 'unreachable', 'unreachable')], [0, 1, 1]);
+  }
   eq('a later successful row counts as seen', seen(['2026-01-01', 'unreachable'], ['2026-01-02', 'added']), 1);
   eq('unreachable rows are not reported as recheck-eligible', seenUrlsFromHistory(hist(['2026-01-01', 'unreachable'])).recheckEligible, 0);
 }

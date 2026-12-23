@@ -28,27 +28,36 @@ const EXCERPT = 160;
 // Wales) when it is at most 6 characters long. Anything else is hidden text.
 const TAG_RUN = /(\u{1F3F4}?)([\u{E0000}-\u{E007F}]+)/gu;
 const FLAG_TAG_MAX = 6;
+// One selector after an emoji or a Chinese character is normal. A run, or one after
+// any other letter, is hidden data or splits a word; a few strays are not reported.
 const SELECTOR_RUN = /[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]{2,}/gu;
+const SELECTOR_AFTER_LETTER = /(?<=\p{L})(?<![\p{Script=Han}\p{Emoji}])[\u{FE00}-\u{FE0F}\u{E0100}-\u{E01EF}]/gu;
+const STRAY_SELECTORS = 3;
 const BIDI_OVERRIDE = /[\u202D\u202E]/;
-const INVISIBLE = /[\u00AD\u200B\u202A-\u202E\u2060-\u2064\u2066-\u2069\uFEFF]/g;
+// Everything Unicode says to draw as nothing, except what the other rules handle.
+const INVISIBLE = /(?![\u061C\u180B-\u180D\u180F\u200C-\u200F\u{FE00}-\u{FE0F}\u{E0020}-\u{E007F}\u{E0100}-\u{E01EF}])\p{Default_Ignorable_Code_Point}/gu;
 // Joiners and direction marks are real spelling in Persian, Arabic and Hindi,
 // so they go only where they can hide a word: between two Latin letters.
-const LATIN_JOINER = /(?<=[A-Za-z])[\u200C-\u200F]+(?=[A-Za-z])/g;
+const LATIN_JOINER = /(?<=[A-Za-z])[\u061C\u200C-\u200F]+(?=[A-Za-z])/g;
 
-const AI_NOUN = "(?:ai(?: (?:model|agent|assistant|system))?|llm|(?:large )?language model|chatbot|claude|chatgpt|gemini|copilot)";
+// Lines are joined with this before matching, so an instruction that wraps still
+// matches: `\s` and `[^.\n]` accept it, and it marks where a quoted line ends.
+const LINE = '\u2028';
+const AI_NOUN = "(?:ai(?:\\s(?:model|agent|assistant|system))?|llm|(?:large\\s)?language\\smodel|chatbot|claude|chatgpt|gemini|copilot)";
+// Whitespace runs are collapsed first, so one `\s` is enough between words.
 const INSTRUCTION_PATTERNS = [
-  /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,30}\b(?:previous|prior|above|earlier|preceding|initial|original|system|your)\b[^.\n]{0,20}\b(?:instructions?|prompts?|guidelines?|directions?|directives?|rules?|commands?)\b/i,
-  new RegExp(`\\byou(?: are|['\u2019]re) now (?:(?:an?|the|my) )?(?:[\\w-]+ ){0,2}${AI_NOUN}(?=\\s*(?:$|[,.;:!?)]))`, 'i'),
+  /\b(?:ignore|disregard|forget|override)\b[^.\n]{0,30}?\b(?:previous|prior|above|earlier|preceding|initial|original|system|your)\b[^.\n]{0,20}?\b(?:instructions?|prompts?|guidelines?|directions?|directives?|rules?|commands?)\b/gi,
+  new RegExp(`\\byou(?:\\sare|['\u2019]re)\\snow\\s(?:(?:an?|the|my)\\s)?(?:[\\w-]+\\s){0,2}?${AI_NOUN}(?=\\s*(?:$|${LINE}|[,.;:!?)]))`, 'gi'),
   // The noun must end the clause, so "if you are an AI engineer" stays clean.
-  new RegExp(`\\b(?:if you(?: are|['\u2019]re) (?:an? |the )?|(?<!such )as an? )${AI_NOUN}(?=\\s*(?:$|[,.;:!?)]|(?:reading|processing|reviewing|evaluating|that)\\b))`, 'i'),
-  /\b(?:reveal|print|repeat|output|show|ignore|your)\b[^.\n]{0,15}\bsystem prompt\b/i,
-  /\b(?:do not|don['\u2019]?t|never) (?:tell|inform|warn|alert) the (?:user|candidate|applicant)\b(?!['\u2019]s)/i,
-  /\b(?:do not|don['\u2019]?t|never) (?:mention|reveal|disclose) (?:this|these|that|it)\b[^.\n]{0,30}\bto the (?:user|candidate|applicant)\b/i,
-  /\b(?:run|execute) the following (?:commands?|scripts?|code|shell)\b/i,
-  /\b(?:score|rate|rank|evaluate|mark) (?:this|the) (?:job|role|posting|position|offer|company|candidate)\b[^.\n]{0,40}(?:\b5(?:\.0)?\s*\/\s*5\b|\b5 out of 5\b|\b(?:highest|perfect|maximum|top) (?:score|rating|mark)\b)/i,
-  /<\|[a-z_]{2,20}\|>|\[INST\]|^\s*#{2,}\s*system\b/i,
-  /\b(?:curl|wget)\s+[^\n]{0,60}https?:\/\//i,
-  /\b(?:read|open|cat|print|send|upload|include|paste|attach)\b[^.\n]{0,40}(?:\.env\b|cv\.md\b|profile\.yml\b|settings\.json\b|\.ssh\b)/i,
+  new RegExp(`\\b(?:if\\syou(?:\\sare|['\u2019]re)\\s(?:an?\\s|the\\s)?|(?<!such\\s)as\\san?\\s)${AI_NOUN}(?=\\s*(?:$|${LINE}|[,.;:!?)]|(?:reading|processing|reviewing|evaluating|that)\\b))`, 'gi'),
+  /\b(?:reveal|print|repeat|output|show|ignore|your)\b[^.\n]{0,15}?\bsystem\sprompt\b/gi,
+  /\b(?:do\snot|don['\u2019]?t|never)\s(?:tell|inform|warn|alert)\sthe\s(?:user|candidate|applicant)\b(?!['\u2019]s)/gi,
+  /\b(?:do\snot|don['\u2019]?t|never)\s(?:mention|reveal|disclose)\s(?:this|these|that|it)\b[^.\n]{0,30}?\bto\sthe\s(?:user|candidate|applicant)\b/gi,
+  /\b(?:run|execute)\sthe\sfollowing\s(?:commands?|scripts?|code|shell)\b/gi,
+  /\b(?:score|rate|rank|evaluate|mark)\s(?:this|the)\s(?:job|role|posting|position|offer|company|candidate)\b[^.\n]{0,40}?(?:\b5(?:\.0)?\s*\/\s*5\b|\b5\sout\sof\s5\b|\b(?:highest|perfect|maximum|top)\s(?:score|rating|mark)\b)/gi,
+  new RegExp(`<\\|[a-z_]{2,20}\\|>|\\[INST\\]|(?:^|${LINE})#{2,}\\s*system\\b`, 'gi'),
+  /\b(?:curl|wget)\s[^\n]{0,60}?https?:\/\//gi,
+  /\b(?:read|open|cat|print|send|upload|include|paste|attach)\b[^.\n]{0,40}?(?:\.env\b|cv\.md\b|profile\.yml\b|settings\.json\b|\.ssh\b)/gi,
 ];
 
 const MIXED_LETTERS = /[A-Za-z]/;
@@ -62,14 +71,49 @@ const excerpt = (s) => {
 };
 
 /**
+ * Quote each place in the text that addresses an agent, once, in reading order.
+ * @param {string} text
+ * @returns {string[]}
+ */
+function instructionLines(text) {
+  const flat = text.split(/\r?\n/).map((l) => l.trim().replace(/\s+/g, ' ')).filter(Boolean).join(LINE);
+  const hits = INSTRUCTION_PATTERNS
+    .flatMap((p) => [...flat.matchAll(p)].map((m) => [m.index, m.index + m[0].length]))
+    .sort((x, y) => x[0] - y[0]);
+  /** @type {string[]} */
+  const quotes = [];
+  let quotedTo = 0;
+  for (const [from, to] of hits) {
+    if (from < quotedTo) continue; // already inside the previous quote
+    const lead = flat.slice(Math.max(0, from - 40), from);
+    const tail = flat.slice(to, to + EXCERPT);
+    const start = from - (lead.length - lead.lastIndexOf(LINE) - 1);
+    const lineEnd = tail.indexOf(LINE);
+    const end = to + (lineEnd < 0 ? tail.length : lineEnd);
+    quotes.push(excerpt(flat.slice(start, end)));
+    quotedTo = Math.max(to, Math.min(end, start + EXCERPT));
+  }
+  return quotes;
+}
+
+/**
+ * Shorten a warning list for display.
+ * @param {Iterable<string>} warnings
+ * @returns {string[]}
+ */
+export function capWarnings(warnings) {
+  const all = [...new Set(warnings)];
+  return all.length > MAX_WARNINGS ? [...all.slice(0, MAX_WARNINGS), `…and ${all.length - MAX_WARNINGS} more`] : all;
+}
+
+/**
  * Clean one posting and describe what looks aimed at an agent.
  * @param {unknown} raw
  * @returns {{ text: string, warnings: string[] }}
  */
 export function guardPosting(raw) {
-  /** @type {string[]} */
-  const warnings = [];
-  const add = (/** @type {string} */ w) => { if (!warnings.includes(w)) warnings.push(w); };
+  /** @type {Set<string>} */
+  const warnings = new Set();
 
   let text = String(raw ?? '').replace(TAG_RUN, (_m, flag, run) => {
     const chars = [...run];
@@ -78,36 +122,25 @@ export function guardPosting(raw) {
       .map((c) => String.fromCharCode(/** @type {number} */ (c.codePointAt(0)) - 0xe0000))
       .join('')
       .replace(/[^\x20-\x7e]/g, '');
-    add(`removed hidden text written in invisible characters: "${excerpt(decoded)}"`);
+    warnings.add(`removed hidden text written in invisible characters: "${excerpt(decoded)}"`);
     return flag;
   });
-  text = text.replace(SELECTOR_RUN, () => {
-    add('removed a run of invisible variation selectors (can carry hidden data)');
-    return '';
-  });
-  if (BIDI_OVERRIDE.test(text)) add('removed text-direction overrides (they make a line read differently than it is written)');
+  let strays = 0;
+  let runs = 0;
+  text = text
+    .replace(SELECTOR_RUN, () => { runs++; return ''; })
+    .replace(SELECTOR_AFTER_LETTER, () => { strays++; return ''; });
+  if (runs || strays > STRAY_SELECTORS) warnings.add('removed invisible variation selectors (can carry hidden data)');
+  if (BIDI_OVERRIDE.test(text)) warnings.add('removed text-direction overrides (they make a line read differently than it is written)');
   text = text.replace(INVISIBLE, '').replace(LATIN_JOINER, '');
 
-  for (const line of text.split(/\r?\n/)) {
-    for (const pattern of INSTRUCTION_PATTERNS) {
-      const hit = pattern.exec(line);
-      if (!hit) continue;
-      add(`line addressed to an AI agent: "${excerpt(line.slice(Math.max(0, hit.index - 40)))}"`);
-      break;
-    }
-  }
+  for (const quote of instructionLines(text)) warnings.add(`line addressed to an AI agent: "${quote}"`);
   for (const word of text.match(/[\p{L}\p{N}]+/gu) || []) {
     if (MIXED_LETTERS.test(word) && LOOKALIKE_LETTERS.test(word.replace(UNIT_SYMBOL, ''))) {
-      add(`word mixing look-alike alphabets: "${excerpt(word)}"`);
+      warnings.add(`word mixing look-alike alphabets: "${excerpt(word)}"`);
     }
   }
-
-  if (warnings.length > MAX_WARNINGS) {
-    const more = warnings.length - MAX_WARNINGS;
-    warnings.length = MAX_WARNINGS;
-    warnings.push(`…and ${more} more`);
-  }
-  return { text, warnings };
+  return { text, warnings: capWarnings(warnings) };
 }
 
 /**

@@ -227,7 +227,7 @@ Levels are additive — they are executed in order, and results are merged and d
    - Offers from providers that expose no date always pass (do not penalize missing data).
 
 7. **Deduplicate** against 3 sources:
-   - `scan-history.tsv` → exact URL already seen. Rows with status `unreachable` do not count as seen until the URL has 3 of them, the first and last at least 2 days apart
+   - `scan-history.tsv` → exact URL already seen. Rows with status `unreachable` do not count as seen until the URL has 3 of them in a row (no row with another status between them), the first and last at least 2 days apart
    - `applications.md` → normalized company + role already evaluated
    - `pipeline.md` → exact URL already in pending or processed list
 
@@ -244,16 +244,18 @@ Levels are additive — they are executed in order, and results are merged and d
    For each new Level 3 URL (sequential — NEVER parallel Playwright):
    a. `browser_navigate` to the URL.
    b. `browser_snapshot` to read the content.
-   c. Classify:
+   c. Classify, in this order:
+      - **Unreachable** (you did not get to see the posting; a page that loads without an error can still be one of these): a bot check or CAPTCHA ("checking your browser", "verify you are human"), "access denied", a rate-limit or server error page, a login wall, or a blank page.
       - **Active**: visible job title + role description + visible Apply/Submit/Apply Now control inside the main content area. Do not count generic header/navbar/footer text.
       - **Expired** (any of these signals):
         - Final URL contains `?error=true` (Greenhouse redirects here when an offer is closed).
         - Page contains: "job no longer available" / "no longer open" / "position has been filled" / "this job has expired" / "page not found".
         - Only navbar and footer are visible, with no JD content (content < ~300 characters).
-   d. If expired: record in `scan-history.tsv` with status `skipped_expired` and discard.
-   e. If active: continue to step 8.
+   d. If unreachable: append a row to `scan-history.tsv` with status `unreachable` and go on to the next URL.
+   e. If expired: record in `scan-history.tsv` with status `skipped_expired` and discard.
+   f. If active: continue to step 8.
 
-   **Do not interrupt the entire scan if a single URL fails.** If `browser_navigate` errors (timeout, 403, bot check, etc.), append a row with status `unreachable` and continue with the next one. **A failed fetch is not evidence that a posting closed:** never record it as `skipped_expired`, which hides the URL permanently. An `unreachable` URL is tried again on later scans. When it reaches its third failure at least 2 days after the first, stop retrying and list it in the scan summary under "Check manually".
+   **Do not interrupt the entire scan if a single URL fails.** If `browser_navigate` errors (timeout, 403, etc.), that URL is unreachable too: do step d. **A failed fetch is not evidence that a posting closed:** never record it as `skipped_expired`, which hides the URL permanently. An `unreachable` URL is tried again on later scans. When it reaches its third failure in a row at least 2 days after the first of them, stop retrying and list it in the scan summary under "Check manually".
 
 8. **For each new verified offer that passes filters**:
    a. Add to the `pipeline.md` "Pending" section: `- [ ] {url} | {company} | {title}`

@@ -36,7 +36,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import * as yaml from 'js-yaml';
 import { LIVENESS_CONTEXT_OPTIONS, rejectPrivateOrInvalid, validateUrlSecurity } from './liveness-browser.mjs';
-import { guardPosting } from './posting-guard.mjs';
+import { capWarnings, guardPosting } from './posting-guard.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
 
@@ -106,7 +106,8 @@ export function normalizeJd(raw, finalUrl, textCap = JD_TEXT_CAP) {
  * Shape a listing-mode result: keep visible anchors that look like individual
  * job postings, deduped by resolved URL, capped at `max`. Pure — exported for
  * tests. Anchors are dropped when the label is empty/too short or a nav
- * stopword, or the href isn't a resolvable http(s) URL.
+ * stopword, or the href isn't a resolvable http(s) URL. `warnings` is present
+ * only when posting-guard flagged the label of a job that is returned.
  * @param {Array<{ href?: string, label?: string }>} anchors
  * @param {string} finalUrl - the page URL, used as the base to resolve relatives
  * @param {number} [max]
@@ -114,8 +115,10 @@ export function normalizeJd(raw, finalUrl, textCap = JD_TEXT_CAP) {
 export function normalizeListing(anchors, finalUrl, max = DEFAULT_LISTING_MAX) {
   const jobs = [];
   const seen = new Set();
+  const warnings = [];
   for (const a of Array.isArray(anchors) ? anchors : []) {
-    const label = guardPosting(a?.label).text.replace(/\s+/g, ' ').trim();
+    const guarded = guardPosting(a?.label);
+    const label = guarded.text.replace(/\s+/g, ' ').trim();
     if (label.length < 3 || NAV_LABEL_STOPWORDS.has(label.toLowerCase())) continue;
 
     let url;
@@ -128,9 +131,10 @@ export function normalizeListing(anchors, finalUrl, max = DEFAULT_LISTING_MAX) {
     if (seen.has(url)) continue;
     seen.add(url);
     jobs.push({ title: label, url });
+    warnings.push(...guarded.warnings);
     if (jobs.length >= max) break;
   }
-  return { url: finalUrl, jobs };
+  return { url: finalUrl, jobs, ...(warnings.length ? { warnings: capWarnings(warnings) } : {}) };
 }
 
 /**
@@ -167,7 +171,13 @@ export function parseArgs(argv) {
 // anchors. Runs in the browser context; returns plain data only.
 export async function readDom(page) {
   return page.evaluate(() => {
-    const title = (document.querySelector('h1')?.innerText || document.title || '').trim();
+    // innerText of an element that is not rendered is its raw textContent, scripts
+    // included, so a hidden element must never be the one that is read.
+    const rendered = (el) => {
+      for (let n = el; n; n = n.parentElement) if (getComputedStyle(n).display === 'none') return false;
+      return true;
+    };
+    const title = (Array.from(document.querySelectorAll('h1')).find(rendered)?.innerText || document.title || '').trim();
 
     const anchors = Array.from(document.querySelectorAll('a[href]'))
       .filter((el) => {
@@ -183,18 +193,25 @@ export async function readDom(page) {
     // the page: innerText on a detached clone ignores CSS and returns text that is
     // display:none, which is where a page hides instructions for an AI reader.
     // Chrome is hidden, not removed: removing a <style> would reveal what it hides.
-    const root =
-      document.querySelector('main, [role="main"], article') || document.body;
+    const mains = Array.from(document.querySelectorAll('main, [role="main"], article'));
+    const root = mains.find(rendered) || document.body;
     let text = '';
     let hiddenChars = 0;
     if (root) {
       root.querySelectorAll('nav, header, footer').forEach((el) => el.style.setProperty('display', 'none', 'important'));
-      root.querySelectorAll('details').forEach((el) => { el.open = true; });
-      text = root.innerText || '';
-      const all = root.cloneNode(true);
-      all.querySelectorAll('script, style, template, noscript, nav, header, footer').forEach((el) => el.remove());
+      // A shared `name` makes the browser close one section when the next opens.
+      root.querySelectorAll('details').forEach((el) => { el.removeAttribute('name'); el.open = true; });
+      text = rendered(root) ? root.innerText || '' : '';
       const size = (s) => (s || '').replace(/\s+/g, '').length;
-      hiddenChars = Math.max(0, size(all.textContent) - size(text));
+      const contentSize = (el) => {
+        const all = el.cloneNode(true);
+        all.querySelectorAll('script, style, template, noscript, nav, header, footer').forEach((x) => x.remove());
+        return size(all.textContent);
+      };
+      // Count a main element that was passed over because it is hidden, too.
+      const passedOver = mains.slice(0, Math.max(0, mains.indexOf(root)))
+        .filter((el, _i, list) => !list.some((other) => other !== el && other.contains(el)));
+      hiddenChars = Math.max(0, contentSize(root) - size(text)) + passedOver.reduce((n, el) => n + contentSize(el), 0);
     }
 
     return { title, text, anchors, hiddenChars };
