@@ -24,7 +24,7 @@ import { parseArgs } from 'util';
 import { normalizeJd, readDom } from './browser-extract.mjs';
 import { readText } from './copied-phrases.mjs';
 import { localToday } from './lib/closing-date.mjs';
-import { checkUrlLiveness, newLivenessPage } from './liveness-browser.mjs';
+import { checkUrlLiveness, newLivenessPage, rejectPrivateOrInvalid } from './liveness-browser.mjs';
 import { guardPosting } from './posting-guard.mjs';
 import { readLinkedReport, reportUrl } from './tracker-links.mjs';
 import { parseTrackerRow, resolveColumns } from './tracker-parse.mjs';
@@ -58,6 +58,8 @@ export function pagePosting(live, raw, url) {
 
 /** @param {string} url @returns {Promise<Posting>} */
 async function fetchPosting(url) {
+  const refused = rejectPrivateOrInvalid(url);
+  if (refused) throw new Error(refused.reason);
   const { chromium } = await import('playwright');
   const browser = await chromium.launch({ headless: true });
   try {
