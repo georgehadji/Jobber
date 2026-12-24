@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.30.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.29.0...jobber-v1.30.0) (2026-12-24)
+
+
+### Features
+
+* check that a report answers every requirement of the posting ([52003b4](https://github.com/georgehadji/Jobber/commit/52003b48b3fb042d521312126f8253fb30054dec))
+* check that a report answers every requirement of the posting ([32ffbe1](https://github.com/georgehadji/Jobber/commit/32ffbe16954c844884414e07ad261a5c542dddf9))
+
+
+### Bug Fixes
+
+* close the ways a requirement could slip past the coverage check ([816ec64](https://github.com/georgehadji/Jobber/commit/816ec6485900b98ba2837bfabb10522fa0b7de6f))
+
 ## [1.29.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.28.0...jobber-v1.29.0) (2026-12-24)
 
 
