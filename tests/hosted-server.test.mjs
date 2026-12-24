@@ -89,6 +89,13 @@ if (ctx) {
     if (short.status === 400 && noFile.status === 400 && badTask.status === 400 && later.status === 503) pass('short job, missing CV, unknown task are 400; unbuilt task is 503');
     else fail(`validation: short ${short.status}, noFile ${noFile.status}, badTask ${badTask.status}, score ${later.status}`);
 
+    // 6b. Long job text and long CV text are named as such, not reported as a large file.
+    const longJob = await post(base, { job: 'x'.repeat(50_001) });
+    const longCv = await post(base, { bytes: Buffer.alloc(100_001, 97) });
+    const [jobMsg, cvMsg] = [(await longJob.json()).error, (await longCv.json()).error];
+    if (longJob.status === 413 && /job description is too long/.test(jobMsg) && longCv.status === 413 && /too much text/.test(cvMsg)) pass('over-long job text and CV text are 413 with their own reasons');
+    else fail(`long text: ${longJob.status} ${jobMsg} / ${longCv.status} ${cvMsg}`);
+
     // 7. A JD with no requirements list must say so (0 skills), not look like "no gaps".
     const none = await post(base, { job: 'We are hiring a person to do great work with a great team. '.repeat(3) });
     const noneBody = await (await fetch(`${base}${(await none.json()).resultUrl.replace('/result.html#', '/api/result/')}`)).json();
@@ -125,14 +132,17 @@ if (ctx) {
 try {
   let t = 1000;
   const store = createStore({ ttlMs: 100, maxItems: 1, now: () => t });
-  const a = store.put({ n: 1 });
-  const full = store.put({ n: 2 });
+  const place = store.reserve();
+  const taken = store.reserve();       // the only place is promised to unfinished work
+  place.release();
+  const a = store.reserve().put({ n: 1 });
+  const full = store.reserve();
   const live = store.get(a) !== null;
   t += 101;
   const expired = store.get(a) === null;
-  const reuse = store.put({ n: 3 }) !== null;
-  if (a && full === null && live && expired && reuse) pass('store: refuses when full, expires after the TTL, frees space after expiry');
-  else fail(`store: token ${!!a}, full->${full}, live ${live}, expired ${expired}, reuse ${reuse}`);
+  const reuse = store.reserve() !== null;
+  if (a && taken === null && full === null && live && expired && reuse) pass('store: refuses when full or promised to unfinished work, expires after the TTL, frees space after expiry');
+  else fail(`store: token ${!!a}, taken->${taken}, full->${full}, live ${live}, expired ${expired}, reuse ${reuse}`);
 } catch (e) { fail(`store test crashed: ${e.message}`); }
 
 queued.forEach((f) => f());

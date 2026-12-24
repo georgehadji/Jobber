@@ -1,5 +1,13 @@
 # Example only: replace jobber.example with your domain. Caddy gets the certificate and redirects to HTTPS itself.
 # The app sets its own CSP and other security headers; do not add them here.
+{
+	# Caddy's error and proxy messages carry the visitor's address and the full path. Result paths hold the token that
+	# opens a visitor's CV result, so neither may reach a log file.
+	log {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+}
+
 jobber.example {
 	encode zstd gzip
 
@@ -21,9 +29,6 @@ jobber.example {
 		}
 	}
 
-	# Logs: addresses and paths only. Never enable request body logging.
-	log {
-		output file /var/log/caddy/jobber.log
-		format json
-	}
+	# No access log on purpose: it would keep every visitor's IP address and working result links on disk,
+	# and the site says it keeps only a one-day hash of the address. The app logs route, status and duration.
 }

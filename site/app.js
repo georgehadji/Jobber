@@ -18,7 +18,14 @@
     "",
     "Northfield Logistics is looking for an Operations Analyst to join our planning team. You will build weekly reports on delivery performance, find the causes of delays, and help the team decide where to add capacity.",
     "",
-    "Requirements: 2+ years in an analyst role, strong SQL, experience building dashboards in Tableau, clear written communication. Nice to have: experience in logistics or retail.",
+    "Requirements:",
+    "- 2+ years in an analyst role",
+    "- Strong SQL",
+    "- Experience building dashboards in Tableau",
+    "- Clear written communication",
+    "",
+    "Nice to have:",
+    "- Experience in logistics or retail",
     "",
     "Salary: 38,000 to 44,000 per year. Hybrid, two days in the Leeds office."
   ].join("\n");
@@ -215,14 +222,13 @@
         say("Something went wrong on our side. " + kept() + ", so you can try again.", "error");
       } else if (res.status === 429) {
         say("You have used today’s free checks. Come back tomorrow, or run Jobber on your own machine. Your inputs are kept on this page.", "error");
-      } else if (res.status === 413) {
-        say("That file is too large. The limit is 5 MB.", "error");
       } else if (res.status === 415) {
         say(FILE_MSG, "error");
       } else {
-        // 400, 422 and 503 carry a plain-language reason from the server; show it.
+        // These carry a plain-language reason from the server; show it. A 413 without one comes from the proxy: the file.
         const data = await res.json().catch(() => ({}));
-        const reason = [400, 403, 422, 503].includes(res.status) && typeof data.error === "string" ? data.error + " " : "Something went wrong on our side. ";
+        const reason = [400, 403, 413, 422, 503].includes(res.status) && typeof data.error === "string" ? data.error + " "
+          : res.status === 413 ? "That file is too large. The limit is 5 MB. " : "Something went wrong on our side. ";
         say(reason + kept() + ", so you can try again.", "error");
       }
     } catch (err) {

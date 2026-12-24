@@ -106,6 +106,52 @@ try {
     else fail(`verifyPayload errors: ${JSON.stringify({ noName: noName.error, empty: empty.error })}`);
   } catch (e) { fail(`verifyPayload test crashed: ${e.stack || e.message}`); }
 
+  // 2b. Whole words and whole numbers. Every made-up item is part of something true in the CV; the controls are the true items.
+  try {
+    const cv = 'Ada Lovelace\nlinkedin.com/in/ada | www.github.com/ada-l\nAcme Ltd, Engineer, 2019-2023\n1300 users, 2 500 kg, B2B\nUniversity of London, BSc Mathematics, 2014 - 2018\nSkills: JavaScript, MySQL, Google Cloud, NodeJS, C#, C++\nAtlas: Python and Redis';
+    const check = (over) => verifyPayload({
+      candidate: { name: 'Ada Lovelace', ...over.candidate }, experience: [{ company: 'Acme Ltd', role: 'Engineer', dates: over.dates ?? '2019-2023', bullets: over.bullets ?? [] }],
+      education: over.education ?? [], projects: over.projects ?? [], skills: [{ category: 'S', items: over.skills ?? [] }], lang: over.lang,
+    }, cv);
+    const same = (name, got, want) => (JSON.stringify(got) === JSON.stringify(want) ? [] : [`${name}: ${JSON.stringify(got)}`]);
+    const noted = (r, words) => words.filter((w) => !r.removed.some((n) => n.endsWith(`: ${w}`))).map((w) => `not listed as removed: ${w}`);
+
+    const fakeSkills = ['Java', 'SQL', 'Go', 'C', 'R'];
+    const trueSkills = ['JavaScript', 'MySQL', 'Node.js', 'C#', 'C++', 'Google Cloud'];
+    const s = check({ skills: [...fakeSkills, ...trueSkills] });
+    const fakeBullets = ['Cut costs by 30%', 'Led 13 people', 'Raised revenue 20%', 'Used EC2'];
+    const trueBullets = ['Served 1,300 users', 'Moved 2,500 kg', 'Sold B2B'];
+    const b = check({ bullets: [...fakeBullets, ...trueBullets] });
+    const bad = [...same('skills', s.payload.skills[0].items, trueSkills), ...noted(s, fakeSkills), ...same('bullets', b.payload.experience[0].bullets, trueBullets), ...noted(b, fakeBullets)];
+    if (!bad.length) pass('verifyPayload: skills and numbers match as whole words, so Java is not found in JavaScript nor 30 in 1300; the true ones stay');
+    else fail(`whole-word matching: ${bad.join('; ')}`);
+
+    const school = { org: 'University of London', year: '2014 - 2018' };
+    const d = check({ dates: 'Jan 2019 - Present', education: [{ ...school, title: 'PhD Computer Science' }, { ...school, title: 'BSc Mathematics' }, { ...school, title: 'BSc Mathematics', year: '1999' }], projects: [{ name: 'Atlas', tech: 'Redis, Python, Kafka' }] });
+    const badD = [
+      ...same('job dates', d.payload.experience[0].dates, ''), ...same('true job dates', s.payload.experience[0].dates, '2019-2023'),
+      ...same('degrees', d.payload.education.map((e) => e.title), ['', 'BSc Mathematics', 'BSc Mathematics']), ...same('years', d.payload.education.map((e) => e.year), ['2014 - 2018', '2014 - 2018', '']),
+      ...same('tech', d.payload.projects[0].tech, 'Redis, Python'), ...noted(d, ['Jan 2019 - Present', 'PhD Computer Science', '1999', 'Kafka']),
+    ];
+    if (!badD.length) pass('verifyPayload: made-up degrees, date wording and tools are dropped and listed; a year range with spaces and reordered tools are kept');
+    else fail(`degree, date and tool checks: ${badD.join('; ')}`);
+
+    const l = check({ candidate: { linkedin: { url: 'linkedin.com/in/ada' }, github: { url: 'https://github.com/ada' }, portfolio: { url: 'javascript:alert(1)' } } });
+    const full = check({ candidate: { github: { url: 'https://github.com/ada-l' } } });
+    if (l.payload.candidate.linkedin?.url === 'https://linkedin.com/in/ada' && !l.payload.candidate.github && !l.payload.candidate.portfolio && full.payload.candidate.github?.url === 'https://github.com/ada-l') pass('verifyPayload: a link written without https:// is kept and made https; the start of a longer address is not a match');
+    else fail(`links: ${JSON.stringify([l.payload.candidate, full.payload.candidate])}`);
+
+    const { renderHtml } = await import('../build-cv-html.mjs');
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const tpl = fileURLToPath(new URL('../templates/cv-template.html', import.meta.url));
+    const html = (lang) => renderHtml(readFileSync(tpl, 'utf8'), { ...check({ lang, skills: ['MySQL'] }).payload, page_format: 'a4' }, tpl);
+    const want = { es: 'Experiencia laboral', 'zh-CN': '工作经历', ja: '職務経歴', ar: 'الخبرة العملية', en: 'Work Experience' };
+    const wrong = Object.entries(want).filter(([lang, title]) => !html(lang).includes(title) || (lang !== 'en' && html(lang).includes('>Work Experience<'))).map(([lang]) => lang);
+    if (!wrong.length) pass('template: section headings follow the CV language for es, zh-CN, ja and ar, and stay English for en');
+    else fail(`section headings wrong for ${wrong.join(', ')}`);
+  } catch (e) { fail(`whole-word test crashed: ${e.stack || e.message}`); }
+
   // 3. Slots: concurrency, order, and refusal beyond the waiting line (control: capacity frees up).
   try {
     const slots = createSlots({ concurrency: 1, maxPending: 1 });
@@ -156,6 +202,26 @@ try {
     if (e1 instanceof TaskError && e1.status === 503 && !e1.message.includes(secret) && !e1.message.includes('boom') && e2 instanceof TaskError && e2.status === 503
       && seen.closed === before + 2 && crashing.slots.stats().active === 0) pass('renderer: a crash or a hang becomes a generic 503, the browser is closed and the slot is released');
     else fail(`renderer failure: ${JSON.stringify({ e1: e1?.message, e2: e2?.message, closed: seen.closed - before, stats: crashing.slots.stats() })}`);
+
+    // A launch slower than the limit: the visitor is answered, and the late browser is closed before the slot is free again.
+    let lateClosed = 0, arrive;
+    const late = createRenderer({ launch: () => new Promise((r) => { arrive = () => r({ close: async () => { lateClosed++; } }); }), timeoutMs: 40 });
+    let e3 = null; try { await late.renderPdf('<p></p>'); } catch (e) { e3 = e; }
+    const whilePending = { closed: lateClosed, active: late.slots.stats().active };
+    arrive(); await tick(20);
+    if (e3?.status === 503 && whilePending.closed === 0 && whilePending.active === 1 && lateClosed === 1 && late.slots.stats().active === 0) pass('renderer: a browser that starts after the time limit is closed when it arrives, and its slot is held until then');
+    else fail(`late launch: ${JSON.stringify({ e3: e3?.message, whilePending, lateClosed, stats: late.slots.stats() })}`);
+
+    // The request's own deadline ends the wait in line.
+    const line = createSlots({ concurrency: 1, maxPending: 2 });
+    const hold = await line.acquire();
+    const ctl = new AbortController();
+    const waiting = createRenderer({ slots: line, launch: async () => browser(() => TINY_PDF) }).renderPdf('<p></p>', 'a4', ctl.signal).then(() => null, (e) => e);
+    await tick(); ctl.abort();
+    const e4 = await waiting;
+    if (e4?.status === 503 && line.stats().waiting === 0 && line.stats().active === 1) pass('renderer: a request whose deadline passes leaves the line with 503');
+    else fail(`deadline in line: ${e4?.message} ${JSON.stringify(line.stats())}`);
+    hold();
   } catch (e) { fail(`renderer test crashed: ${e.stack || e.message}`); }
 
   // 5. Task: request shape, verified payload reaches the template, escaping, result fields, costs.
@@ -163,7 +229,7 @@ try {
     const r = recorder();
     let html = '';
     const evil = clone(GOOD);
-    evil.experience[0].bullets = ['Built dashboards in Python and SQL <script>alert(1)</script>.'];
+    evil.experience[0].bullets = ['Built dashboards in Python and SQL <script>alert()</script>.'];
     const task = mk({ fetchFn: recorder(() => okReply(evil)).fetchFn, render: async (h) => { html = h; return fakeRender(); } });
     await task.run(CV, JOB);
     const t2 = mk({ fetchFn: r.fetchFn });
@@ -196,34 +262,35 @@ try {
       try { await mk({ fetchFn: async () => c.reply() }).run(CV, JOB); bad.push(`${name}: no error`); }
       catch (e) {
         if (!(e instanceof TaskError) || e.status !== c.status || (c.paid ? e.costUsd !== 0.005 : e.costUsd !== 0) || e.message.includes(CV_MARK)) bad.push(`${name}: ${e.status} cost ${e.costUsd}`);
-        if (!/did not use one of your checks/.test(e.message)) bad.push(`${name}: message does not say the check was kept`);
       }
     }
     let renderErr = null;
     try { await mk({ fetchFn: recorder().fetchFn, render: async () => { throw new TaskError(503, 'render down'); } }).run(CV, JOB); } catch (e) { renderErr = e; }
     if (!(renderErr instanceof TaskError) || renderErr.costUsd !== 0.005) bad.push(`render failure cost ${renderErr?.costUsd}`);
-    if (bad.length === 0) pass('pdf failures: unusable model reply, unknown name and render failure keep the model cost; an upstream error costs nothing; all say the check is kept');
+    if (bad.length === 0) pass('pdf failures: unusable model reply, unknown name and render failure keep the model cost; an upstream error costs nothing');
     else fail(`pdf failure accounting: ${bad.join('; ')}`);
   } catch (e) { fail(`pdf failure test crashed: ${e.message}`); }
 
-  // 7. Through the server: a paid failure is charged to the budget and the check is refunded; a busy line is refused before paying.
+  // 7. Through the server: a paid failure is charged to the budget and uses the check; a busy line is refused before paying.
   const form = (task) => { const f = new FormData(); f.set('task', task); f.set('job', JOB); f.set('cv', new Blob([CV]), 'cv.md'); return f; };
   const start = (opts) => new Promise((res) => { const server = createApp(opts); server.listen(0, '127.0.0.1', () => res({ server, base: `http://127.0.0.1:${server.address().port}` })); });
   let ctx;
   try {
-    const limits = createLimits({ dailyLimit: 1, dailyBudgetUsd: 1 });
+    const limits = createLimits({ dailyLimit: 2, dailyBudgetUsd: 1 });
     let mode = 'badjson';
     const pdf = mk({ fetchFn: async () => (mode === 'badjson' ? okReply('nope') : okReply(GOOD)) });
     ctx = await start({ limits, tasks: { gap: GAP_TASK, pdf } });
     const failed = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('pdf') });
+    const failedText = (await failed.json()).error;
     const spentAfterFail = limits.spentTodayUsd();
     mode = 'ok';
-    const good = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('pdf') });   // limit 1: needs the refund
+    const good = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('pdf') });
     const url = (await good.json()).resultUrl;
     const stored = await (await fetch(`${ctx.base}${url.replace('/result.html#', '/api/result/')}`)).json();
-    if (failed.status === 503 && Math.abs(spentAfterFail - 0.005) < 1e-9 && good.status === 200 && stored.result.task === 'pdf') {
-      pass('server: an unusable model reply is charged to the spend cap but the visitor keeps the check; the retry delivers a PDF');
-    } else fail(`server pdf flow: failed ${failed.status} spent ${spentAfterFail}, good ${good.status}`);
+    const over = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('pdf') });   // limit 2: the paid failure counted
+    if (failed.status === 503 && /used one of your checks, because/.test(failedText) && Math.abs(spentAfterFail - 0.005) < 1e-9 && good.status === 200 && stored.result.task === 'pdf' && over.status === 429) {
+      pass('server: an unusable but paid model reply is charged to the spend cap, uses a check and says so; the retry delivers a PDF');
+    } else fail(`server pdf flow: failed ${failed.status} "${failedText}" spent ${spentAfterFail}, good ${good.status}, over ${over.status}`);
   } catch (e) { fail(`server pdf flow crashed: ${e.message}`); }
   finally { ctx?.server.close(); }
 

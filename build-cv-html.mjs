@@ -26,7 +26,7 @@
 //   compatibility.
 
 import { readFile, writeFile, stat, mkdir } from 'fs/promises';
-import { existsSync, readFileSync } from 'fs';
+import { existsSync, readFileSync, realpathSync } from 'fs';
 import { resolve, dirname, basename, join, extname, isAbsolute } from 'path';
 import { fileURLToPath } from 'url';
 import { tmpdir } from 'os';
@@ -872,6 +872,9 @@ async function runSelfTest() {
 }
 
 // Run only as a script; importing this module (the hosted server does) must not start the CLI.
-if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) main();
+// realpathSync because import.meta.url is already symlink-resolved and argv[1] is not.
+let invokedPath = null;
+try { invokedPath = process.argv[1] && realpathSync(process.argv[1]); } catch { /* not a file: imported */ }
+if (invokedPath === fileURLToPath(import.meta.url)) main();
 
 export { renderHtml };

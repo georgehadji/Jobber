@@ -19,6 +19,7 @@ import { withTimeout } from '../lib/with-timeout.mjs';
 const PROVIDERS = [greenhouse, lever, ashby];
 const MAX_TERMS = 8;
 const MAX_JOBS = 100_000;
+const STALE_MS = 48 * 3600_000;
 
 const TITLE_NOUNS = ['Engineer', 'Developer', 'Analyst', 'Manager', 'Designer', 'Scientist', 'Consultant', 'Specialist', 'Architect',
   'Director', 'Administrator', 'Coordinator', 'Officer', 'Accountant', 'Nurse', 'Teacher', 'Researcher', 'Technician', 'Writer', 'Editor',
@@ -26,7 +27,8 @@ const TITLE_NOUNS = ['Engineer', 'Developer', 'Analyst', 'Manager', 'Designer', 
   'Operator', 'Representative', 'Marketer', 'Lawyer', 'Paralegal', 'Pharmacist', 'Therapist', 'Underwriter', 'Controller'];
 const NOT_TITLE_START = new Set(['the', 'a', 'an', 'and', 'with', 'as', 'our', 'my', 'of', 'for', 'to', 'in', 'at', 'on', 'by', 'team', 'new']);
 const SENIORITY = new Set(['senior', 'junior', 'lead', 'principal', 'staff', 'head', 'chief', 'associate', 'sr', 'jr']);
-const TITLE_RE = new RegExp(`((?:[A-Z][\\p{L}&+-]*\\s+){1,3}(?:${TITLE_NOUNS.join('|')}))\\b`, 'gu');
+// Words of one line only, so the employer on the line above never joins the title. The bounds keep it linear on hostile text.
+const TITLE_RE = new RegExp(`((?:[A-Z][\\p{L}&+-]{0,30}[^\\S\\r\\n]{1,4}){1,3}(?:${TITLE_NOUNS.join('|')}))\\b`, 'gu');
 
 /** Job titles found in the CV text, most frequent first, seniority words dropped. Best effort, no AI. */
 export function deriveRoles(cv, max = 5) {
@@ -55,7 +57,8 @@ const hasToken = (set, t) => set.has(t) || set.has(t + 's') || (t.endsWith('s') 
 /** Jobs whose title contains every word of at least one term, most terms matched first. */
 export function matchJobs(jobs, terms, location, max = 40) {
   const wanted = terms.map((t) => tokens(t)).filter((t) => t.length);
-  const locs = parseTerms(location).map((l) => l.toLowerCase());
+  const phrase = (s) => ` ${tokens(s).join(' ')} `;     // whole words, so "UK" does not find "Ukraine"
+  const locs = parseTerms(location).map(phrase).filter((l) => l.trim());
   const seen = new Set();
   const hits = [];
   for (const j of jobs) {
@@ -63,7 +66,7 @@ export function matchJobs(jobs, terms, location, max = 40) {
     const set = new Set(tokens(j.title));
     const score = wanted.filter((w) => w.every((t) => hasToken(set, t))).length;
     if (!score) continue;
-    if (locs.length) { const l = j.location.toLowerCase(); if (!locs.some((x) => l.includes(x))) continue; }
+    if (locs.length) { const l = phrase(j.location); if (!locs.some((x) => l.includes(x))) continue; }
     seen.add(j.url);
     hits.push({ j, score });
   }
@@ -91,50 +94,62 @@ const cleanJob = (j, company) => {
 };
 
 /**
- * @param {{sources: {entry: object, provider: {fetch: Function}}[], refreshMs?: number, concurrency?: number,
+ * @param {{sources: {entry: object, provider: {fetch: Function}}[], refreshMs?: number, retryMs?: number, concurrency?: number,
  *          boardTimeoutMs?: number, makeCtx?: () => object, log?: (o: object) => void, now?: () => number}} cfg
  */
 export function createJobIndex({
-  sources, refreshMs = 6 * 3600_000, concurrency = 4, boardTimeoutMs = 20_000,
+  sources, refreshMs = 6 * 3600_000, retryMs = 60_000, concurrency = 4, boardTimeoutMs = 20_000,
   makeCtx = () => makeHttpCtx({ rateLimitMs: 250 }), log = (o) => console.log(JSON.stringify(o)), now = Date.now,
 }) {
+  const byBoard = new Map();   // source -> {jobs, at}: a board that fails keeps its last postings for up to STALE_MS
   let jobs = [];
   let loadedAt = 0;
-  let boards = 0;
   let running = null;
   let timer = null;
+  let stopped = true;
 
   function refresh() {
     if (running) return running;
     running = (async () => {
-      const next = [];
       let ok = 0, failed = 0, i = 0;
       const worker = async () => {
         while (i < sources.length) {
-          const { entry, provider } = sources[i++];
+          const source = sources[i++];
+          const { entry, provider } = source;
           try {
             const list = await withTimeout(Promise.resolve().then(() => provider.fetch(entry, makeCtx())), boardTimeoutMs, entry.name);
-            for (const raw of Array.isArray(list) ? list : []) {
-              const job = cleanJob(raw, entry.name);
-              if (job && next.length < MAX_JOBS) next.push(job);
-            }
+            const found = (Array.isArray(list) ? list : []).slice(0, MAX_JOBS).map((raw) => cleanJob(raw, entry.name)).filter(Boolean);
+            byBoard.set(source, { jobs: found, at: now() });
             ok++;
           } catch { failed++; }
         }
       };
       await Promise.all(Array.from({ length: Math.min(concurrency, sources.length) }, worker));
-      if (ok > 0) { jobs = next; boards = ok; loadedAt = now(); }   // a total outage keeps the last good index
-      log({ route: 'scan-index', boards: ok, failed, jobs: next.length });
+      if (ok > 0) {   // a total outage keeps the last good index
+        for (const [source, b] of byBoard) if (now() - b.at > STALE_MS) byBoard.delete(source);
+        jobs = [...byBoard.values()].flatMap((b) => b.jobs).slice(0, MAX_JOBS);
+        loadedAt = now();
+      }
+      log({ route: 'scan-index', boards: ok, failed, jobs: jobs.length });
     })().finally(() => { running = null; });
     return running;
   }
 
   return {
     refresh,
-    start() { refresh(); timer = setInterval(refresh, refreshMs); timer.unref(); },
-    stop() { clearInterval(timer); },
+    start() {
+      stopped = false;
+      const loop = async () => {
+        await refresh();
+        if (stopped) return;
+        timer = setTimeout(loop, Math.min(loadedAt ? refreshMs : retryMs, 2 ** 31 - 1));   // nothing loaded yet: try again soon
+        timer.unref();
+      };
+      loop();
+    },
+    stop() { stopped = true; clearTimeout(timer); },
     ready: () => loadedAt > 0,
-    snapshot: () => ({ jobs, loadedAt, boards }),
+    snapshot: () => ({ jobs, loadedAt, boards: byBoard.size }),
   };
 }
 

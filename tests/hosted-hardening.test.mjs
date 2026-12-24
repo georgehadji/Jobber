@@ -199,7 +199,7 @@ try {
     const r = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('gap') });
     const bytes = await r.text();
     const control = JSON.stringify({ error: evil });   // what an unescaped server would have sent
-    if (r.status === 503 && !/[<>&]/.test(bytes) && JSON.parse(bytes).error === evil && /[<>]/.test(control) && /^application\/json/.test(r.headers.get('content-type'))) pass('error bodies: markup characters in a message are escaped in the JSON bytes and unchanged after parsing');
+    if (r.status === 503 && !/[<>&]/.test(bytes) && JSON.parse(bytes).error === `${evil} This did not use one of your checks.` && /[<>]/.test(control) && /^application\/json/.test(r.headers.get('content-type'))) pass('error bodies: markup characters in a message are escaped in the JSON bytes and unchanged after parsing');
     else fail(`error body escaping: ${r.status} ${bytes}`);
   } catch (e) { fail(`error escaping test crashed: ${e.message}`); }
   finally { ctx?.server.close(); }
@@ -248,6 +248,64 @@ try {
     if (out.filter((o) => o[0] === 200).length === 4 && out.filter((o) => o[0] === 503).length === 3 && kept.every((s) => s === 200)) pass('store full: the first 4 results are kept, later requests get 503, and no live result is evicted');
     else fail(`store full: ${JSON.stringify(out.map((o) => o[0]))} kept ${kept}`);
   } catch (e) { fail(`store-full test crashed: ${e.message}`); }
+  finally { ctx?.server.close(); }
+
+  // 6b. A full store is noticed before the model is paid; control: with room the same request is paid for and delivered.
+  try {
+    const seen = {};
+    for (const [name, maxItems] of [['full', 0], ['room', 1]]) {
+      let calls = 0;
+      const limits = createLimits({ dailyLimit: 5, dailyBudgetUsd: 1 });
+      const score = createScoreTask({ apiKey: 'k', model: 'm', maxPricePerM: { prompt: 1, completion: 2 }, fetchFn: async () => { calls++; return okReply(null, 'text'); } });
+      ctx = await start({ store: createStore({ maxItems }), limits, tasks: { gap: GAP_TASK, score } });
+      const r = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('score') });
+      seen[name] = [r.status, calls, limits.spentTodayUsd()];
+      ctx.server.close();
+    }
+    if (seen.full.join() === '503,0,0' && seen.room.join() === '200,1,0.005') pass('store full: a paid task is refused before the model is called');
+    else fail(`store full before paying: ${JSON.stringify(seen)}`);
+  } catch (e) { fail(`store-before-pay test crashed: ${e.message}`); }
+  finally { ctx?.server.close(); }
+
+  // 6c. Unfinished uploads share one memory allowance; it is given back when they go away.
+  try {
+    ctx = await start({ maxUploadMemory: 300_000 });
+    const open = () => new Promise((resolve) => {
+      const s = connect(ctx.port, '127.0.0.1', () => { s.write(`POST /api/evaluate HTTP/1.1\r\nHost: x\r\nContent-Type: multipart/form-data; boundary=x\r\nContent-Length: 1000000\r\n\r\n`); s.write(Buffer.alloc(250_000, 97), () => resolve(s)); });
+      s.on('error', () => {});
+    });
+    const send = () => fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('gap', { job: 'x'.repeat(49_000), cv: 'y'.repeat(90_000) }) });
+    const before = (await send()).status;
+    const stuck = await open();
+    await new Promise((r) => setTimeout(r, 100));
+    const during = (await send()).status;
+    stuck.destroy();
+    await new Promise((r) => setTimeout(r, 100));
+    const after = (await send()).status;
+    if (before === 200 && during === 503 && after === 200) pass('uploads: when unfinished uploads fill the memory allowance new ones get 503, and it is freed when they disconnect');
+    else fail(`upload memory: before ${before}, during ${during}, after ${after}`);
+  } catch (e) { fail(`upload memory test crashed: ${e.message}`); }
+  finally { ctx?.server.close(); }
+
+  // 6d. The server ends a slow request itself, and a visitor who left gets nothing stored.
+  try {
+    const hang = (signal) => new Promise((_, reject) => signal.addEventListener('abort', () => reject(new TaskError(503, 'late')), { once: true }));
+    ctx = await start({ deadlineMs: 100, tasks: { gap: { maxCostUsd: () => 0, run: (_c, _j, _e, signal) => hang(signal) } } });
+    const slow = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('gap') });
+    ctx.server.close();
+
+    const store = createStore();
+    const limits = createLimits({ dailyLimit: 1 });
+    let markDone; const finished = new Promise((r) => { markDone = r; });
+    const task = { maxCostUsd: () => 0, run: async () => { await new Promise((r) => setTimeout(r, 200)); markDone(); return { result: { ok: 1 }, costUsd: 0 }; } };
+    ctx = await start({ store, limits, tasks: { gap: task } });
+    const gone = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('gap'), signal: AbortSignal.timeout(80) }).then(() => 'answered', () => 'left');
+    await finished; await new Promise((r) => setTimeout(r, 20));
+    const storedAfterLeaving = store.size();
+    const stays = await fetch(`${ctx.base}/api/evaluate`, { method: 'POST', body: form('gap') });   // limit 1: needs the refund
+    if (slow.status === 503 && gone === 'left' && storedAfterLeaving === 0 && stays.status === 200 && store.size() === 1) pass('deadline: a slow task is ended with 503; a visitor who left a free task gets the check back and nothing is stored');
+    else fail(`deadline: slow ${slow.status}, gone ${gone}, stored ${storedAfterLeaving}, stays ${stays.status}`);
+  } catch (e) { fail(`deadline test crashed: ${e.stack || e.message}`); }
   finally { ctx?.server.close(); }
 
   // 7. PDF queue under load: only the allowed number of renders at once, the rest refused before any model spend.

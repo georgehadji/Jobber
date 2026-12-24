@@ -36,6 +36,9 @@ try {
     const roles = deriveRoles(CV);
     const noise = deriveRoles('The Manager did things. A Developer. Our Team Lead. Managed a team.');
     const terms = parseTerms(' data analyst,\nOperations Manager ; ; x ,' + 'y'.repeat(100) + ', data analyst');
+    const stacked = deriveRoles('Acme Corporation\nData Analyst\n2019-2023\n\nLondon, UK\nOperations Manager\n');
+    if (stacked.join() === 'Data Analyst,Operations Manager') pass('roles: the employer or place on the line above does not join the title');
+    else fail(`stacked roles: ${JSON.stringify(stacked)}`);
     if (roles[0] === 'Data Analyst' && roles.includes('Operations Manager') && !roles.some((r) => /senior/i.test(r)) && noise.length === 0
       && terms.length === 3 && terms[0] === 'data analyst' && terms[2].length === 60) {
       pass('roles: titles come from the CV most frequent first without seniority words; a bare noun gives nothing; typed terms are split, deduplicated and capped');
@@ -58,6 +61,9 @@ try {
       && d.matches.length === 4 && d.total === 4 && e.total === 0 && dup.total === 1 && capped.matches.length === 2 && capped.total === 4) {
       pass('matching: every word of a term must be in the title (plural ok, "Data Engineer" excluded); location filters; duplicates collapse; the cap keeps the true total');
     } else fail(`matching: ${JSON.stringify({ a: titles(a), b: titles(b), c: titles(c), d: d.total, e: e.total, dup: dup.total, capped: [capped.matches.length, capped.total] })}`);
+    const at = (place) => matchJobs(['Kyiv, Ukraine', 'London, UK', 'Milwaukee, WI', 'Austin, TX', 'Remote, US', 'New York, NY'].map((l, i) => J('Data Analyst', `C${i}`, l)), ['data analyst'], place).matches.map((m) => m.location).join('|');
+    if (at('UK') === 'London, UK' && at('us') === 'Remote, US' && at('new york') === 'New York, NY') pass('matching: a place matches whole words, so UK does not find Ukraine or Milwaukee');
+    else fail(`place matching: UK ${at('UK')}; us ${at('us')}; new york ${at('new york')}`);
     // Ranking: a job matching two terms comes before one matching one term.
     const r = matchJobs([J('Data Analyst', 'Zed'), J('Senior Operations Data Analyst', 'Aaa')], ['data analyst', 'operations'], '');
     if (r.matches[0].company === 'Aaa') pass('matching: more matched terms ranks first');
@@ -107,6 +113,24 @@ try {
     await flaky.refresh(); down = true; await flaky.refresh();
     if (flaky.snapshot().jobs.length === 1 && flaky.ready()) pass('index: when every board fails the previous index stays in use');
     else fail('index lost its data on a total outage');
+
+    // A partial outage keeps the failed board's postings, but not for ever.
+    let clock = 1; const broken = new Set();
+    const three = createJobIndex({ sources: ['A', 'B', 'C'].map((n) => board(n, async () => { if (broken.has(n)) throw new Error('x'); return [{ title: 'Ok', url: `https://${n}.test/1` }]; })), makeCtx: () => ({}), log: () => {}, now: () => clock });
+    await three.refresh(); broken.add('B').add('C'); clock += 6 * 3600_000; await three.refresh();
+    const partial = three.snapshot().jobs.length;
+    clock += 72 * 3600_000; await three.refresh();
+    if (partial === 3 && three.snapshot().jobs.map((j) => j.company).join() === 'A') pass('index: boards that fail keep their last postings, and drop out after two days');
+    else fail(`partial outage: ${partial} then ${three.snapshot().jobs.length}`);
+
+    // A failed first load is retried soon, not after the full refresh interval.
+    let tries = 0;
+    const slowStart = createJobIndex({ sources: [board('S', async () => { if (++tries < 3) throw new Error('x'); return [{ title: 'Ok', url: 'https://s.test/1' }]; })], refreshMs: 3600_000, retryMs: 10, makeCtx: () => ({}), log: () => {} });
+    slowStart.start();
+    await new Promise((r) => setTimeout(r, 300));
+    slowStart.stop();
+    if (tries === 3 && slowStart.ready()) pass('index: a failed first load is retried after the short delay, then the normal interval applies');
+    else fail(`first load retry: ${tries} tries, ready ${slowStart.ready()}`);
   } catch (e) { fail(`index test crashed: ${e.stack || e.message}`); }
 
   // 5. Task: not ready, no terms, run output.

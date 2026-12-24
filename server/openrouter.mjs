@@ -9,7 +9,7 @@ export class TaskError extends Error {
   constructor(status, message, costUsd = 0) { super(message); this.status = status; this.costUsd = costUsd; }
 }
 
-export const UNAVAILABLE = 'This is unavailable right now. Try again in a few minutes. This did not use one of your checks.';
+export const UNAVAILABLE = 'This is unavailable right now. Try again in a few minutes.';
 
 /** Upper bound on prompt tokens: 1.3x the system estimate, plus visitor text where
  *  non-ASCII characters (CJK etc.) count 1.5 tokens each and ASCII 1 token per 3 chars. */
@@ -39,11 +39,17 @@ export function routing({ maxPricePerM, zdr }) {
 export const costBound = (tokens, maxTokens, maxPricePerM) =>
   (tokens * maxPricePerM.prompt + maxTokens * maxPricePerM.completion) / 1e6;
 
+// Connection errors that happen before any of the request is sent, so nothing can have been charged.
+const NOT_SENT = new Set(['ECONNREFUSED', 'ENOTFOUND', 'EAI_AGAIN', 'ENETUNREACH', 'EHOSTUNREACH', 'UND_ERR_CONNECT_TIMEOUT']);
+
 /**
- * One chat completion. Returns {text, cost} where cost is OpenRouter's usage.cost or null.
- * Any failure (network, HTTP error, bad JSON, empty reply) is a TaskError(503) with a generic message.
+ * One chat completion. Returns {text, costUsd}: OpenRouter's usage.cost, or `reservedUsd` when it is missing.
+ * Any failure is a TaskError(503) with a generic message. Its costUsd is 0 only when the request was never
+ * sent or was refused with an HTTP error; otherwise the model may have run, so the cost is counted.
  */
-export async function chat({ apiKey, baseUrl, fetchFn, model, system, user, maxTokens, provider, timeoutMs, temperature = 0.4 }) {
+export async function chat({ apiKey, baseUrl, fetchFn, model, system, user, maxTokens, provider, timeoutMs, reservedUsd, signal, temperature = 0.4 }) {
+  const failed = (costUsd) => new TaskError(503, UNAVAILABLE, costUsd);
+  if (signal?.aborted) throw failed(0);
   let res;
   try {
     res = await fetchFn(`${baseUrl}/chat/completions`, {
@@ -54,15 +60,16 @@ export async function chat({ apiKey, baseUrl, fetchFn, model, system, user, maxT
         messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
         stream: false, temperature, max_tokens: maxTokens, provider,
       }),
-      signal: AbortSignal.timeout(timeoutMs),
+      signal: AbortSignal.any([AbortSignal.timeout(timeoutMs), ...(signal ? [signal] : [])]),
     });
-  } catch { throw new TaskError(503, UNAVAILABLE); }
-  if (!res.ok) throw new TaskError(503, UNAVAILABLE);
+  } catch (e) { throw failed(NOT_SENT.has(e?.cause?.code) ? 0 : reservedUsd); }
+  if (!res.ok) throw failed(0);
 
   let data;
-  try { data = await res.json(); } catch { throw new TaskError(503, UNAVAILABLE); }
-  const text = String(data?.choices?.[0]?.message?.content ?? '').trim();
-  if (!text) throw new TaskError(503, UNAVAILABLE);
+  try { data = await res.json(); } catch { throw failed(reservedUsd); }
   const cost = data?.usage?.cost;
-  return { text, cost: typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : null };
+  const costUsd = typeof cost === 'number' && Number.isFinite(cost) && cost >= 0 ? cost : reservedUsd;
+  const text = String(data?.choices?.[0]?.message?.content ?? '').trim();
+  if (!text) throw failed(costUsd);
+  return { text, costUsd };
 }

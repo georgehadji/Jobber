@@ -1,4 +1,6 @@
 # Example systemd unit, /etc/systemd/system/jobber.service. Adjust paths and user.
+# Install Chromium for the PDF task into the shared folder named below (ProtectHome hides the default one under /home or /root):
+#   sudo PLAYWRIGHT_BROWSERS_PATH=/opt/jobber-browsers npx playwright install --with-deps chromium
 # Secrets live in /etc/jobber/env (mode 0600, owner root): TURNSTILE_SECRET, JOBBER_HASH_SECRET, OPENROUTER_API_KEY, the JOBBER_* settings.
 [Unit]
 Description=Jobber hosted API
@@ -10,6 +12,11 @@ User=jobber
 WorkingDirectory=/opt/jobber
 EnvironmentFile=/etc/jobber/env
 Environment=NODE_ENV=production JOBBER_TRUST_PROXY=1
+Environment=PLAYWRIGHT_BROWSERS_PATH=/opt/jobber-browsers
+# systemd creates /var/lib/jobber with the right owner. It holds the limits database, the only file the app writes.
+StateDirectory=jobber
+StateDirectoryMode=0700
+Environment=JOBBER_DB=/var/lib/jobber/limits.db
 ExecStart=/usr/bin/node server/index.mjs
 Restart=on-failure
 RestartSec=3
@@ -20,7 +27,6 @@ PrivateTmp=yes
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
-ReadWritePaths=/opt/jobber/server/data
 PrivateDevices=yes
 ProtectKernelTunables=yes
 ProtectControlGroups=yes

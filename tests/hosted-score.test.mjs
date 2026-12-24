@@ -85,6 +85,26 @@ try {
     else fail(`failure handling: ${bad.join('; ')}`);
   } catch (e) { fail(`failure test crashed: ${e.message}`); }
 
+  // 3b. What a failure costs: anything that may have run the model counts; a refused or unsent request is free.
+  try {
+    const reserved = mk().maxCostUsd(CV, JOB);
+    const cases = {
+      'empty reply with a cost': [() => okReply('  ', { cost: 0.02 }), 0.02],
+      'empty reply, cost unknown': [() => okReply('  ', {}), reserved],
+      'unreadable body': [() => ({ ok: true, status: 200, json: async () => { throw new Error('bad'); } }), reserved],
+      timeout: [() => { throw new DOMException('late', 'TimeoutError'); }, reserved],
+      'connection refused': [() => { throw Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }); }, 0],
+      'HTTP 500': [() => ({ ok: false, status: 500, json: async () => ({}) }), 0],
+    };
+    const bad = [];
+    for (const [name, [reply, want]] of Object.entries(cases)) {
+      const got = await mk({ fetchFn: async () => reply() }).run(CV, JOB).then(() => 'no error', (e) => e.costUsd);
+      if (got !== want) bad.push(`${name}: ${got}, want ${want}`);
+    }
+    if (!bad.length && reserved > 0) pass('failure cost: usage.cost, or the full reservation when unknown, is counted once the request was sent; refused and unsent requests are free');
+    else fail(`failure cost: ${bad.join('; ')}`);
+  } catch (e) { fail(`failure cost test crashed: ${e.message}`); }
+
   // 4. Size limits.
   try {
     const t = mk({ fetchFn: recorder().fetchFn });

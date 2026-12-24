@@ -18,7 +18,8 @@
 //   OPENROUTER_API_KEY, JOBBER_SCORE_MODEL (e.g. a model slug from openrouter.ai/models),
 //   JOBBER_SCORE_MAX_PRICE_PROMPT / JOBBER_SCORE_MAX_PRICE_COMPLETION  price ceilings, USD per million tokens
 //   JOBBER_OPENROUTER_ZDR=1  also require zero-data-retention endpoints (stricter; may leave no provider for a model)
-// PDF task (on whenever the score task is, unless JOBBER_PDF_ENABLED=0; needs Chromium: npx playwright install chromium):
+// PDF task (on whenever the score task is, unless JOBBER_PDF_ENABLED=0; needs Chromium: npx playwright install chromium;
+// under systemd set PLAYWRIGHT_BROWSERS_PATH, see server/deploy/jobber.service.example):
 //   JOBBER_PDF_MODEL, JOBBER_PDF_MAX_PRICE_PROMPT, JOBBER_PDF_MAX_PRICE_COMPLETION  default to the score ones
 //   JOBBER_PDF_CONCURRENCY (1) renders at once, JOBBER_PDF_QUEUE (4) renders allowed to wait, JOBBER_PDF_FORMAT (a4|letter)
 //   JOBBER_CHROMIUM_NO_SANDBOX=1  only when Chromium cannot sandbox inside the container
@@ -29,7 +30,7 @@
 //   JOBBER_TRUST_PROXY=1 (read the client IP from the last X-Forwarded-For entry; set only behind Caddy)
 
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, realpathSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,7 +48,12 @@ const SITE_DIR = resolve(fileURLToPath(new URL('../site/', import.meta.url)));
 const MAX_BODY = MAX_CV_BYTES + 256 * 1024; // CV + job text + multipart framing
 const MIN_JOB = 80;
 const MAX_JOB = 50_000;
-// A task is {check?(cv, job) -> error text|null, maxCostUsd(cv, job), run(cv, job) -> {result, costUsd}}.
+const MAX_UPLOAD_MEMORY = 100 * 1024 * 1024; // bytes of unfinished uploads held at once, all visitors together
+// The whole request must end before the page (120 s, site/app.js) and Caddy (130 s) stop waiting,
+// or the visitor would pay a check for a result nobody can show them.
+const DEADLINE_MS = 105_000;
+const BUSY = 'The service is busy right now. Try again in a few minutes.';
+// A task is {check?(cv, job, extra) -> error text|null, maxCostUsd(cv, job, extra), run(cv, job, extra, signal) -> {result, costUsd}}.
 // maxCostUsd is reserved against the daily budget before run() starts and settled to the real cost after.
 // pdf and scan are added in later steps; score is added when OpenRouter is configured.
 export const GAP_TASK = { maxCostUsd: () => 0, run: async (cv, job) => ({ result: runGap(cv, job), costUsd: 0 }) };
@@ -90,18 +96,34 @@ function refuse(req, res, status, error) {
   fail(res, status, error);
 }
 
-/** Read the request body up to MAX_BODY. Resolves null when it is too large. */
-function readBody(req) {
+/** Counts the upload bytes in memory across all requests. take() returns false when there is no room.
+ *  shortcut: one client can fill it for up to 60 s (requestTimeout); add a per-address share if that is abused. */
+function createUploadMemory(max) {
+  let held = 0;
+  return () => {
+    let mine = 0;
+    return {
+      take(n) { if (held + n > max) return false; held += n; mine += n; return true; },
+      release() { held -= mine; mine = 0; },
+    };
+  };
+}
+
+/** Read the request body. Resolves {body}, or {status, error} when it is too large or the server has no room. */
+function readBody(req, memory) {
+  const tooLarge = { status: 413, error: 'That upload is too large. The limit is 5 MB.' };
   return new Promise((resolveBody, reject) => {
-    if (Number(req.headers['content-length']) > MAX_BODY) return resolveBody(null);
+    if (Number(req.headers['content-length']) > MAX_BODY) return resolveBody(tooLarge);
     const chunks = [];
     let size = 0;
+    const stop = (reply) => { chunks.length = 0; req.removeAllListeners('data'); resolveBody(reply); };
     req.on('data', (c) => {
       size += c.length;
-      if (size > MAX_BODY) { chunks.length = 0; req.removeAllListeners('data'); resolveBody(null); return; }
+      if (size > MAX_BODY) return stop(tooLarge);
+      if (!memory.take(c.length)) return stop({ status: 503, error: BUSY });
       chunks.push(c);
     });
-    req.on('end', () => resolveBody(Buffer.concat(chunks)));
+    req.on('end', () => resolveBody({ body: Buffer.concat(chunks) }));
     req.on('error', reject);
   });
 }
@@ -114,13 +136,17 @@ function clientIp(req, trustProxy) {
   return req.socket.remoteAddress || '';
 }
 
-async function evaluate(req, res, { store, limits, verifyBot, trustProxy, killFile, tasks }) {
-  if (killFile && existsSync(killFile)) return refuse(req, res, 503, 'Jobber is switched off for now. Try again later.');
+/**
+ * The part of a request that needs the uploaded bytes: read, validate, bot check, extract the CV text.
+ * Returns undefined when it has already sent a reply. Separate from evaluate() so the bytes can be
+ * freed before a slow model call.
+ */
+async function takeUpload(req, res, { limits, verifyBot, tasks, memory }, ip) {
   const type = req.headers['content-type'] || '';
   if (!/^multipart\/form-data;/i.test(type)) return fail(res, 400, 'Send your CV as a file upload.');
 
-  const body = await readBody(req);
-  if (body === null) return refuse(req, res, 413, 'That upload is too large. The limit is 5 MB.');
+  const { body, status, error } = await readBody(req, memory);
+  if (!body) return refuse(req, res, status, error);
 
   let form;
   try { form = await new Response(body, { headers: { 'content-type': type } }).formData(); }
@@ -139,7 +165,6 @@ async function evaluate(req, res, { store, limits, verifyBot, trustProxy, killFi
 
   const file = form.get('cv');
   if (!file || typeof file === 'string') return fail(res, 400, 'Choose your CV first.');
-  const bytes = Buffer.from(await file.arrayBuffer());
 
   // Bot check before any parsing of the upload, so a bot cannot make us parse PDFs.
   if (verifyBot) {
@@ -150,37 +175,62 @@ async function evaluate(req, res, { store, limits, verifyBot, trustProxy, killFi
         : fail(res, 403, 'The bot check did not pass. Complete it and try again.');
     }
   }
+  if (limits.isOver(ip)) return fail(res, 429, TOO_MANY);
+  const cv = await readCv(Buffer.from(await file.arrayBuffer()), file.name);
+  if (!cv.ok) return fail(res, cv.status, cv.error); // a rejected upload does not use a check
+  return { task, job, extra, cvText: cv.text };
+}
+
+const TOO_MANY = 'You have used today’s free checks. Come back tomorrow.';
+
+async function evaluate(req, res, ctx) {
+  const { store, limits, trustProxy, killFile, tasks, uploadMemory, deadlineMs } = ctx;
+  const signal = AbortSignal.timeout(deadlineMs);
+  if (killFile && existsSync(killFile)) return refuse(req, res, 503, 'Jobber is switched off for now. Try again later.');
+  const ip = clientIp(req, trustProxy);
+
+  const memory = uploadMemory();
+  let upload;
+  try { upload = await takeUpload(req, res, { ...ctx, memory }, ip); }
+  catch (err) { if (err instanceof TaskError) return fail(res, err.status, err.message); throw err; }
+  finally { memory.release(); }
+  if (!upload) return;
+  const { task, job, extra, cvText } = upload;
 
   // From here until the task starts everything is synchronous, so concurrent
-  // requests cannot both slip under a limit or the budget.
-  const ip = clientIp(req, trustProxy);
-  const tooMany = 'You have used today’s free checks. Come back tomorrow.';
-  if (limits.isOver(ip)) return fail(res, 429, tooMany);
-  const cv = readCv(bytes, file.name);
-  if (!cv.ok) return fail(res, cv.status, cv.error); // a rejected upload does not use a check
-  const tooBig = tasks[task].check?.(cv.text, job, extra);
+  // requests cannot both slip under a limit, the budget or the store's size.
+  if (res.destroyed) return; // the visitor left during the upload
+  const tooBig = tasks[task].check?.(cvText, job, extra);
   if (tooBig) return typeof tooBig === 'string' ? fail(res, 400, tooBig) : fail(res, tooBig.status, tooBig.error);
 
-  const spend = limits.reserve(tasks[task].maxCostUsd(cv.text, job, extra));
-  if (!spend) return fail(res, 503, 'The free service has reached its budget for today. Try again tomorrow.');
+  const place = store.reserve(); // before the task, so a paid result always has room
+  if (!place) return fail(res, 503, BUSY);
+  const maxCostUsd = tasks[task].maxCostUsd(cvText, job, extra);
+  const spend = limits.reserve(maxCostUsd);
+  if (!spend) { place.release(); return fail(res, 503, 'The free service has reached its budget for today. Try again tomorrow.'); }
   let costUsd = 0;
-  let consumed = false;
+  let counted = false;
+  let delivered = false;
   try {
-    if (!limits.tryConsume(ip)) return fail(res, 429, tooMany);
-    consumed = true;
+    if (!limits.tryConsume(ip)) return fail(res, 429, TOO_MANY);
+    counted = true;
 
-    const out = await tasks[task].run(cv.text, job, extra);
+    const out = await tasks[task].run(cvText, job, extra, signal);
     costUsd = out.costUsd;
-    const token = store.put(out.result);
-    if (!token) return fail(res, 503, 'The service is busy right now. Try again in a few minutes.');
-    consumed = false; // delivered: the check stays used
+    if (res.destroyed) return; // the visitor left: nobody would get the link
+    const token = place.put(out.result);
+    delivered = true;
     sendJson(res, 200, { resultUrl: `/result.html#${token}` });
   } catch (err) {
-    if (err instanceof TaskError) { costUsd = err.costUsd ?? 0; return fail(res, err.status, err.message); }
-    throw err;
+    if (!(err instanceof TaskError)) { costUsd = maxCostUsd; throw err; } // unknown failure: assume the money was spent
+    costUsd = err.costUsd;
+    return fail(res, err.status, `${err.message} ${costUsd > 0 ? 'This used one of your checks, because the AI model had already run.' : 'This did not use one of your checks.'}`);
   } finally {
-    if (consumed) limits.refund(ip); // no result was delivered, so give the check back
+    // Give the check back only when the failure was free. Otherwise one visitor could repeat a paid
+    // failure until the daily budget is gone.
+    if (counted && !delivered && costUsd === 0) limits.refund(ip);
     spend.settle(costUsd);
+    place.release();
   }
 }
 
@@ -203,9 +253,9 @@ async function serveStatic(pathname, res) {
  */
 export function createApp({
   store = createStore(), limits = createLimits(), verifyBot = null, trustProxy = false, killFile = null,
-  tasks = { gap: GAP_TASK },
+  tasks = { gap: GAP_TASK }, maxUploadMemory = MAX_UPLOAD_MEMORY, deadlineMs = DEADLINE_MS,
 } = {}) {
-  const ctx = { store, limits, verifyBot, trustProxy, killFile, tasks };
+  const ctx = { store, limits, verifyBot, trustProxy, killFile, tasks, uploadMemory: createUploadMemory(maxUploadMemory), deadlineMs };
   const server = createServer(async (req, res) => {
     const started = Date.now();
     let task = '-';
@@ -331,7 +381,10 @@ export function readConfig(env) {
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+// realpathSync because import.meta.url is already symlink-resolved and argv[1] is not (/opt/jobber may be a link).
+let invokedPath = null;
+try { invokedPath = process.argv[1] && realpathSync(process.argv[1]); } catch { /* not a file: imported */ }
+if (invokedPath === fileURLToPath(import.meta.url)) {
   const cfg = readConfig(process.env);
   if (cfg.errors.length) {
     console.error('Refusing to start:\n  ' + cfg.errors.join('\n  ') + '\n(Set JOBBER_DEV=1 for a local run without a bot check or limits.)');

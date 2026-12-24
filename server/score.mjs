@@ -85,13 +85,11 @@ LEGITIMACY: <High Confidence | Proceed with Caution | Suspicious>
 
     maxCostUsd: costBound,
 
-    async run(cv, job) {
-      const reserved = costBound(cv, job);
-      const { text, cost } = await chat({
+    async run(cv, job, _extra, signal) {
+      const { text, costUsd } = await chat({
         apiKey, baseUrl, fetchFn, model, system: systemPrompt, user: userMessage(cv, job),
-        maxTokens: maxOutputTokens, provider, timeoutMs,
-      }).catch((e) => { throw e instanceof TaskError ? new TaskError(e.status, SCORE_UNAVAILABLE) : e; });
-      const costUsd = cost ?? reserved;
+        maxTokens: maxOutputTokens, provider, timeoutMs, reservedUsd: costBound(cv, job), signal,
+      }).catch((e) => { throw e instanceof TaskError ? new TaskError(e.status, SCORE_UNAVAILABLE, e.costUsd) : e; });
 
       const s = parseScoreSummary(text);
       const n = parseFloat(s.score);

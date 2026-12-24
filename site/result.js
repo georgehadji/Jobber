@@ -181,12 +181,18 @@
     del.type = "button";
     del.addEventListener("click", async () => {
       del.disabled = true;
-      try { await fetch("/api/result/" + token, { method: "DELETE" }); } catch (_) { /* fall through */ }
-      gone("Your result was deleted.");
+      delError.textContent = "";
+      const res = await fetch("/api/result/" + token, { method: "DELETE" }).catch(() => null);
+      if (res && (res.status === 204 || res.status === 404)) { gone("Your result was deleted."); return; }
+      delError.textContent = "We could not delete your result. It is still available at this link. Check your connection and try again.";
+      del.disabled = false;
     });
+    const delError = el("p", "", "error");
+    delError.setAttribute("role", "alert");
     nodes.push(
       el("p", "This page is kept for about " + minutes + " more minutes, then deleted. Anyone with this link can read it until then, so do not share it.", "hint"),
-      del
+      del,
+      delError
     );
     show(...nodes);
   }
