@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.30.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.30.0...jobber-v1.30.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* match robots.txt rules correctly and never hang on them ([c748930](https://github.com/georgehadji/Jobber/commit/c748930ad9532a00a1d14e719982642387893927))
+* match robots.txt rules correctly and never hang on them ([6dd1a33](https://github.com/georgehadji/Jobber/commit/6dd1a33f26616a3926d7457ad94fdb3eaeea882b))
+
 ## [1.30.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.29.0...jobber-v1.30.0) (2026-12-24)
 
 
