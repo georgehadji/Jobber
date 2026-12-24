@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.29.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.28.0...jobber-v1.29.0) (2026-12-24)
+
+
+### Features
+
+* public site and hosted API (gap, score, tailored CV, scan) ([3b83ac1](https://github.com/georgehadji/Jobber/commit/3b83ac1bc9ef218a5d20883c20e12aada42cfc20))
+* save the posting text when applying ([d5987d4](https://github.com/georgehadji/Jobber/commit/d5987d429617977f206eaeb4e06aaceb4c58d97b))
+* save the posting text when applying ([dae5fdf](https://github.com/georgehadji/Jobber/commit/dae5fdf34b6d9e03ae09b5908b150d4e96eef6fb))
+
+
+### Bug Fixes
+
+* refuse a private address before starting the browser ([f39f99e](https://github.com/georgehadji/Jobber/commit/f39f99e7bce3a7d271711ec0cc1ccd218ebba4cd))
+* **server:** correct limits, refunds, CV checks and shutdown paths ([fbce2d4](https://github.com/georgehadji/Jobber/commit/fbce2d4abfc1f8eacff07b3bd17618ec260a7264))
+* take the tracker folder, not its path, to find an application's files ([8aac5e1](https://github.com/georgehadji/Jobber/commit/8aac5e1317ed5b132a1763e96efe3e22d4ab25c9))
+
 ## [1.28.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.27.0...jobber-v1.28.0) (2026-12-23)
 
 
