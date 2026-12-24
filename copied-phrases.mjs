@@ -48,7 +48,7 @@ const plain = (text) => entities(entities(text).replace(/<!--[\s\S]*?-->|<\/?[a-
   .replace(/\]\((?:[^()\s]|\([^()\s]*\))+(?:\s+"[^"]*")?\)|\]\[[^\]\n]*\]|https?:\/\/[^\s)>\]]+/gi, ' ');
 
 /** One spelling for quotes, invisible characters and Markdown underscores. @param {string} text */
-const clean = (text) => plain(text).normalize('NFKC').replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '').replace(/[\u2018\u2019]/g, "'").replaceAll('_', ' ');
+export const clean = (text) => plain(text).normalize('NFKC').replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '').replace(/[\u2018\u2019]/g, "'").replaceAll('_', ' ');
 
 /** @param {string} text Already cleaned. */
 function words(text) {

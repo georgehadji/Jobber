@@ -117,7 +117,7 @@ Produce a table with: detected archetype, domain, function, seniority, remote/wo
 
 #### Block B — CV Match
 
-Map each important JD requirement to exact evidence from `cv.md` or `article-digest.md`.
+Map every requirement that the JD states, required or advantageous, to exact evidence from `cv.md` or `article-digest.md`. Give each one its own table row: a match, a partial match, or a gap. Never leave one out because it is weak or minor. In the first column keep the JD's own words, also when the report is in another language (add a translation after them if it helps).
 
 Include gaps and mitigation:
 
@@ -423,6 +423,14 @@ Then include:
 - `## Extracted Keywords`
 
 Translate these human-facing headings according to `language.output` when it is not English. Keep `## Machine Summary` and YAML keys exact for downstream parsers.
+
+When `{{JD_FILE}}` holds the JD, check the saved report against it:
+
+```bash
+node requirement-coverage.mjs reports/{{REPORT_NUM}}-{company-slug}-{{DATE}}.md {{JD_FILE}} --summary
+```
+
+Add a Block B row, a match or a gap, for each listed requirement that Block B does not answer, and update the score if a new gap changes it. The script compares words, not meaning: leave a requirement as it is when the closest entry already answers it, or when the line is not a requirement. If it says "Not checked", go through the JD's requirements yourself.
 
 ### Step 4 — Generate PDF (configurable)
 

@@ -45,6 +45,7 @@ All scripts live in the project root as `.mjs` modules. Most are exposed via
 | `npm run deadlines` | `deadlines.mjs` | List roles that close soon or have already closed |
 | `npm run copied-phrases` | `copied-phrases.mjs` | List phrases a draft copied from the job posting |
 | `npm run save-posting` | `save-posting.mjs` | Save the text of a posting with your application |
+| `npm run requirement-coverage` | `requirement-coverage.mjs` | List posting requirements that a report left out |
 | `npm run gemini:eval` | `gemini-eval.mjs` | Evaluate a JD with Google Gemini (free-tier alternative) |
 | `npm run ollama:eval` | `ollama-eval.mjs` | Evaluate a JD with a local Ollama model |
 | `npm run openai:eval` | `openai-eval.mjs` | Evaluate a JD via any OpenAI-compatible endpoint |
@@ -774,6 +775,21 @@ are read as their text. Word, PDF and UTF-16 files are refused: save the text fi
 ```bash
 node copied-phrases.mjs letter.md jds/acme.md --summary
 node copied-phrases.mjs letter.md jds/acme.md --own CVs/other/cv.md   # another candidate
+```
+
+---
+
+## requirement-coverage
+
+Lists each requirement stated in a job posting that no row or bullet in Block B of
+its report names, with the closest entry. It compares words, not meaning, so read
+what it lists. It finds requirements under English headings such as "Requirements",
+"Your profile" or "Nice to have"; duties are not checked. No network. It exits 0
+also when it finds something, and 1 when it could not check: no requirement list in
+the posting, or no Block B in the report.
+
+```bash
+node requirement-coverage.mjs reports/042-acme-2026-01-15.md jds/acme.md --summary
 ```
 
 ---

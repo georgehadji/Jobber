@@ -116,6 +116,8 @@ The flag is additive only; ✅ / ➖ / ⚠️ emit no flag line.
 
 Read `cv.md`. Create a table with each JD requirement mapped to exact lines in the CV.
 
+**Every stated requirement gets an answer.** Give each requirement that the posting states, required or advantageous, its own row: a match with its CV line, a partial match, or a gap. Never leave one out because it is weak, awkward or minor. In the first column keep the posting's own words, also when the report is in another language (add a translation after them if it helps): Post-evaluation compares that column with the posting.
+
 **Adapted to the archetype:**
 - If FDE → prioritize delivery speed and client-facing proof points
 - If SA → prioritize system design and integrations
@@ -592,6 +594,16 @@ Save full evaluation in `reports/{###}-{company-slug}-{YYYY-MM-DD}.md`.
 ```
 
 **Machine Summary (required):** every report carries a `## Machine Summary` YAML fence directly after the header — same schema, exact field names, and rules as the "Machine Summary" block in `batch/batch-prompt.md` (do not duplicate the schema here; that file is the source of truth). It includes `advertised_comp`: the JD's own salary figure **verbatim** (e.g. `"80-90k EUR"`), or `null` when the JD states nothing — never estimated, never replaced with researched market data. This key seeds the advertised salary observation read by `node salary-gap.mjs`. It also includes `risk_summary`: the Risk Summary block mirrored as a map (schema and enum values in `batch/batch-prompt.md`). **Also emit the `dimensions` block** (schema in `batch/batch-prompt.md`) — six per-dimension scores with `evidence` anchors (e.g. `cv.md:L41`) so the anti-fabrication rule is auditable; the global score stays the same number, `dimensions` just records how it was reached. Verified by `node validate-report.mjs` (#improvement-plan M1).
+
+**Requirement check (required):** compare the saved report with the posting text. If the text is not in a file yet, write it word for word to `jds/{company-slug}-{role-slug}.md` first.
+
+```bash
+node requirement-coverage.mjs reports/{###}-{company-slug}-{YYYY-MM-DD}.md jds/{file}.md --summary
+```
+
+- Add a Block B row, a match or a gap, for each listed requirement that Block B does not answer. If a new gap changes the score, update the score too.
+- The script compares words, not meaning. Leave a requirement as it is when the closest entry already answers it, or when the line is not a requirement.
+- If it says "Not checked", go through the posting's requirements yourself.
 
 ### 2. Record in tracker
 
