@@ -1,6 +1,6 @@
 # Modo: oferta -- Avaliação Completa A-F
 
-<!-- jobber-source-sha: 32ffbe16954c844884414e07ad261a5c542dddf9 -->
+<!-- jobber-source-sha: 816ec6485900b98ba2837bfabb10522fa0b7de6f -->
 
 Quando o candidato cola uma vaga (texto ou URL), entregar SEMPRE os 6 blocos:
 
