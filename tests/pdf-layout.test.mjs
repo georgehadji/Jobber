@@ -29,21 +29,33 @@ eq('a hole in a page is reported', codes(page(text(50, 200), text(340, 780))), [
 eq('...but normal space between sections is not', codes(page(text(50, 200), text(255, 780))), []);
 eq('a heading at the bottom is reported', codes(page(text(50, 740), line(770, 'Education', { size: 12 })), FULL), ['1 ORPHAN_HEADING']);
 eq('...but not at the end of the document, and not body text', codes(FULL, page(text(50, 740), line(770, 'Education', { size: 12 }))), []);
-eq('...nor a sentence in larger text', codes(page(text(50, 740), line(770, 'A small market.', { size: 12 })), FULL), []);
+eq('...nor a sentence in larger text', codes(page(text(50, 740), line(770, 'These horses serve a small but growing market.', { size: 12 })), FULL), []);
+const company = (name) => line(740, name, { size: 12.5 });
+const role = line(756, 'Senior Engineer');
+const nextPage = (first) => page(first, text(64, 780));
+eq('...nor the end of one', codes(page(text(50, 740), line(770, 'growing market.', { size: 12 })), FULL), []);
+eq('...but a company name with a full stop is a heading', codes(page(text(50, 720), company('Acme Inc.')), FULL), ['1 ORPHAN_HEADING']);
+eq('a job header of several lines is reported', codes(page(text(50, 720), company('Acme'), role, line(770, '2020 - 2021', { left: 450 })), FULL), ['1 ORPHAN_HEADING']);
+eq('...but not when its text has started', codes(page(text(50, 720), company('Acme'), role, line(770, '• Built it', { left: 52 })), FULL), []);
+eq('...also when the bullet mark is not in the text', codes(page(text(50, 720), company('Acme'), role, line(770, 'Built it', { left: 52 })), FULL), []);
+eq('...nor when the short lines are the whole section', codes(page(text(50, 720), company('Skills'), line(756, 'Python, Go')), nextPage(line(50, 'Education', { size: 12.5 }))), []);
 eq('text over the edge is reported', codes(page(text(50, 780), line(790, 'a long address', { right: 640 }))), ['1 OFF_PAGE']);
 eq('a page without text is reported', codes(FULL, page([])), ['2 NO_TEXT']);
 
 const foot = (n) => line(810, `Page ${n} of 2`);
 eq('a footer does not make a short page look full', codes(page(text(50, 780), foot(1)), page(text(50, 100), foot(2))), ['2 SHORT_LAST_PAGE']);
 eq('...nor count as a gap', codes(page(text(50, 700), foot(1)), page(text(50, 700), foot(2))), []);
+eq('a footer may stand a little higher', codes(page(text(50, 700), line(740, '1')), page(text(50, 100), line(740, '2'))), ['2 SHORT_LAST_PAGE']);
+for (const number of ['2', '- 2 -', 'Page 2 of 2', '2/2']) eq(`a page number on the last page only is a footer (${number})`, codes(FULL, page(text(50, 100), line(800, number))), ['2 SHORT_LAST_PAGE']);
+eq('...but another number is content', codes(FULL, page(text(50, 420), line(800, '2019'))), ['2 LARGE_GAP']);
 eq('...but a last line that no other page repeats is content', codes(page(text(50, 780), line(810, 'Oslo')), page(text(50, 420), line(810, 'Bergen'))), ['2 LARGE_GAP']);
 
-/** A small PDF: for each page a list of [x, y from the top, size, words]. */
-function pdf(pages) {
+/** A small PDF: for each page a list of [x, y from the top, size, words, sideways]. */
+function pdf(pages, rotate = 0) {
   const objects = ['<</Type /Catalog /Pages 2 0 R>>', `<</Type /Pages /Count ${pages.length} /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(' ')}]>>`, '<</Type /Font /Subtype /Type1 /BaseFont /Helvetica>>'];
   pages.forEach((lines, i) => {
-    const ops = lines.map(([x, y, size, words]) => `BT /F1 ${size} Tf ${x} ${HEIGHT - y} Td (${words}) Tj ET`).join('\n');
-    objects.push(`<</Type /Page /Parent 2 0 R /MediaBox [0 0 595 ${HEIGHT}] /Resources <</Font <</F1 3 0 R>>>> /Contents ${5 + i * 2} 0 R>>`, `<</Length ${ops.length}>>\nstream\n${ops}\nendstream`);
+    const ops = lines.map(([x, y, size, words, sideways]) => `BT /F1 ${size} Tf ${sideways ? '0 1 -1 0' : '1 0 0 1'} ${x} ${HEIGHT - y} Tm (${words}) Tj ET`).join('\n');
+    objects.push(`<</Type /Page /Parent 2 0 R /Rotate ${rotate} /MediaBox [0 0 595 ${HEIGHT}] /Resources <</Font <</F1 3 0 R>>>> /Contents ${5 + i * 2} 0 R>>`, `<</Length ${ops.length}>>\nstream\n${ops}\nendstream`);
   });
   let out = '%PDF-1.4\n';
   const at = objects.map((body, i) => { const start = out.length; out += `${i + 1} 0 obj\n${body}\nendobj\n`; return start; });
@@ -56,6 +68,11 @@ const body = (to) => Array.from({ length: Math.floor((to - 50) / 14) + 1 }, (_, 
 try {
   const [first] = await readLayout(pdf([[[40, 50, 18, 'Name'], [300, 50, 10, 'City'], [40, 80, 10, 'Text']]]));
   eq('reads positions from the top, and one line per row', first.lines.map((l) => [Math.round(l.y), Math.round(l.left), l.size, l.text]), [[50, 40, 18, 'Name City'], [80, 40, 10, 'Text']]);
+  const label = [560, 300, 10, 'A long label set sideways in the margin', true];
+  eq('sideways text is not over the edge', await checkLayout(pdf([[...body(780), label]])), []);
+  eq('...while a straight line there is', (await checkLayout(pdf([[...body(780), label.slice(0, 4)]]))).map((m) => m.split(':')[0]), ['OFF_PAGE']);
+  const [turned] = await readLayout(pdf([[[100, 700, 10, 'Landscape', true]]], 90));
+  eq('a rotated page is read as it is shown', [turned.width, turned.height, turned.lines.map((l) => [Math.round(l.y), Math.round(l.left), l.text])], [HEIGHT, 595, [[100, 142, 'Landscape']]]);
   eq('a good PDF has no problems', await checkLayout(pdf([body(780), body(500)])), []);
   const bytes = pdf([body(780), body(90)]);
   const size = bytes.length;
