@@ -44,6 +44,7 @@ All scripts live in the project root as `.mjs` modules. Most are exposed via
 | `npm run reposts` | `detect-reposts.mjs` | Flag re-listed (ghost) postings from scan history |
 | `npm run deadlines` | `deadlines.mjs` | List roles that close soon or have already closed |
 | `npm run copied-phrases` | `copied-phrases.mjs` | List phrases a draft copied from the job posting |
+| `npm run save-posting` | `save-posting.mjs` | Save the text of a posting with your application |
 | `npm run gemini:eval` | `gemini-eval.mjs` | Evaluate a JD with Google Gemini (free-tier alternative) |
 | `npm run ollama:eval` | `ollama-eval.mjs` | Evaluate a JD with a local Ollama model |
 | `npm run openai:eval` | `openai-eval.mjs` | Evaluate a JD via any OpenAI-compatible endpoint |
@@ -774,6 +775,25 @@ are read as their text. Word, PDF and UTF-16 files are refused: save the text fi
 node copied-phrases.mjs letter.md jds/acme.md --summary
 node copied-phrases.mjs letter.md jds/acme.md --own CVs/other/cv.md   # another candidate
 ```
+
+---
+
+## save-posting
+
+Saves the text of a job posting next to the application, in
+`data/outcomes/{num}_{company}_{role}/posting.md`, because postings often disappear
+before the interview. The address comes from the row's report, or else from its notes.
+
+```bash
+node save-posting.mjs 42                    # load the page and save its text
+node save-posting.mjs 42 --text jds/acme.md # text you already have; no network
+node save-posting.mjs 42 --replace          # overwrite the copy saved earlier
+```
+
+It exits 1 and saves nothing when the posting is closed or the page is a login or a
+bot check; save the text by hand and pass it with `--text`. A copy that is already
+there is kept unless you pass `--replace`. `outcome.mjs` keeps the saved copy and
+then does not load the page again.
 
 ---
 

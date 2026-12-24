@@ -89,6 +89,36 @@ export function resolveTrackerPath(rootDir) {
 }
 
 /**
+ * File-name part for a company or role.
+ *
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function artifactSlug(text) {
+  return String(text ?? '')
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, '')
+    .replace(/[\s_]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60) || 'unknown';
+}
+
+/**
+ * Folder that holds what was sent for one tracker row (CV, posting, outcome log).
+ * The row number is the identity: a folder that exists is found again after the
+ * company or role cell was corrected.
+ *
+ * @param {string} trackerDir - Folder of applications.md.
+ * @param {{ num: number, company: string, role: string }} row
+ * @returns {string}
+ */
+export function outcomeDirFor(trackerDir, row) {
+  const parent = join(trackerDir, 'outcomes');
+  const existing = existsSync(parent) && readdirSync(parent).find((name) => name.startsWith(`${row.num}_`));
+  return join(parent, existing || `${row.num}_${artifactSlug(row.company)}_${artifactSlug(row.role)}`);
+}
+
+/**
  * Convert the tracker path into one stable absolute spelling before hashing it.
  *
  * Equivalent tracker paths can be written in multiple ways, such as a relative

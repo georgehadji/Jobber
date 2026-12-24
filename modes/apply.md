@@ -16,7 +16,7 @@ Interactive mode for when the candidate is filling out an application form in Ch
 2. IDENTIFY    → Extract company + role from the page
 3. SEARCH      → Match against existing reports in reports/
 4. LOAD        → Read full report + Section H / Application Answers (if they exist)
-5. PREFLIGHT   → Confirm posting liveness + company/role match before drafting
+5. PREFLIGHT   → Confirm posting liveness + company/role match before drafting, then save the posting text
 5b. PRE-SCAN   → Scan page for knock-out questions (degree, experience, work authorization/visa, sponsorship, salary floors)
 5d. STATUS     → Warn if a form question screens for a specific immigration status rather than work authorization (warn-only; candidate decides)
 
@@ -56,6 +56,18 @@ This is a reminder, not a gate — surface it and continue drafting immediately;
 6. If liveness cannot be verified because the candidate only pasted questions or a screenshot, state that limitation and ask the candidate to confirm the company, role, and active posting before drafting.
 
 Do not continue to Step 6 until this preflight is resolved.
+
+**Save the posting text now, while it is still open.** Postings often disappear before the interview. If the role has a tracker row, run:
+
+```bash
+node save-posting.mjs {num}
+```
+
+- `{num}` is the tracker row number. The address comes from the row's report; pass `--url <address>` if the posting is somewhere else.
+- Check that the page title it prints and the first lines of the file are this role's posting, not a cookie notice or another page. If they are not, run it again with the right `--url` and `--replace`, or use `--text` as below.
+- If it says "Kept the copy saved on" an earlier day and the candidate has not applied yet, run it again with `--replace`: the posting may have changed.
+- If it says "Posting not saved" but you or the candidate can see the posting, write its text word for word to `jds/{company-slug}-{role-slug}.md` and pass that file with `--text`. Never summarize the posting or fill gaps from memory.
+- If there is no text to save, tell the candidate and continue. This step never blocks an application.
 
 ## Step 5b — Pre-scan for knock-out questions
 
@@ -221,6 +233,7 @@ node application-answers.mjs --report reports/NNN-company-role-date.md --input a
 ## Step 9 — Post-apply (optional)
 
 If the candidate confirms that they submitted the application:
+0. If the posting text was not saved in Step 5, run `node save-posting.mjs {num}` now. Without `--replace` it keeps a copy that is already there.
 1. Update status to Applied via the canonical CLI: `node set-status.mjs <report#> Applied` (never hand-edit the table). If the candidate submitted on a different day than today, add `--on YYYY-MM-DD` with the actual submission date — the status-log ledger should record when it happened, not when it was typed in.
 2. Seed the follow-up schedule: run `node followup-seed.mjs {num} --json` (where `{num}` is the tracker row number). If the candidate applied on a different day than today, pass `--date YYYY-MM-DD` with the actual submission date. It's idempotent, so re-running is safe. (`--on` and `--date` are the same concept — the real submission date — each under its own script's flag name; pass the same value to both.)
 3. Refresh the report's `## Application Answers` section with the final field values and `**State:** submitted`

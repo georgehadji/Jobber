@@ -114,6 +114,7 @@ AI-powered, CLI-agnostic job search automation: pipeline tracking, offer evaluat
 | `assessment-log.mjs` | Skills-assessment logger — `add` appends platform/subject/threshold/score + staleness note to `data/assessments.tsv` (JSON or `--summary`) |
 | `jd-skill-gap.mjs` | Zero-LLM JD skill classifier vs `cv.md`: existing / supportedByResume / gap; never auto-adds claims to `cv.md` (JSON or `--summary`) |
 | `copied-phrases.mjs` | Lists runs of 5+ words that a draft shares with the job posting and that `cv.md`/`article-digest.md` do not contain; advisory, used by `cover` and `email` (JSON or `--summary`) |
+| `save-posting.mjs` | Saves the text of a job posting to `data/outcomes/{num}_*/posting.md` while it is still open (`node save-posting.mjs <tracker#>`, or `--text <file>` for text you already have); keeps an earlier copy unless `--replace`, refuses closed postings and login pages. Used by `apply`, read by `interview-prep` and `outcome.mjs` |
 | `contacts.mjs` | Job-search phonebook → vCard 3.0 exporter — stable UIDs so re-imports update instead of duplicating on platforms that honor vCard UID (JSON, `--summary`, `--vcf`, `--caller-id`) |
 | `data/contacts.tsv` | Job-search contact list — recruiters/hiring managers/peers saved from `contacto` (user layer, gitignored third-party PII) |
 | `outcome.mjs` | Record application outcome, archive artifacts, and sync tracker (`node outcome.mjs <selector> <type>`) |

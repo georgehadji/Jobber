@@ -13,7 +13,8 @@
  * re-running never double-prefixes a link. See issue #760.
  */
 
-import { join, relative, sep } from 'path';
+import { existsSync, readFileSync } from 'fs';
+import { dirname, join, relative, sep } from 'path';
 
 /**
  * Rewrite every report link in a string so its path is relative to trackerDir.
@@ -31,4 +32,29 @@ export function normalizeReportLink(reportField, trackerDir, repoRoot) {
     const rel = relative(trackerDir, reportAbs).split(sep).join('/');
     return `](${rel})`;
   });
+}
+
+/**
+ * Text of the report that a tracker row links to; '' when it has none.
+ * Links are relative to the tracker's folder; older ones are relative to the root.
+ *
+ * @param {{ report?: string }} row
+ * @param {string} trackerPath
+ * @param {string} root
+ * @returns {string}
+ */
+export function readLinkedReport(row, trackerPath, root) {
+  const link = /\]\(([^)]+)\)/.exec(row.report || '')?.[1];
+  const report = link && [join(dirname(trackerPath), link), join(root, link)].find((p) => existsSync(p));
+  return report ? readFileSync(report, 'utf-8').replace(/\r\n/g, '\n') : '';
+}
+
+/**
+ * Web address in the `**URL:**` header of a report.
+ *
+ * @param {string} reportText
+ * @returns {string | undefined}
+ */
+export function reportUrl(reportText) {
+  return /^\*\*URL:\*\*.*?(https?:\/\/[^\s<>()[\]]+)/m.exec(reportText)?.[1];
 }
