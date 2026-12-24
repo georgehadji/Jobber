@@ -82,7 +82,7 @@ Run these steps in order.
 ### Step 1 — Load the JD
 
 1. Read `{{JD_FILE}}`.
-2. If the file is empty or missing, try to fetch the JD from `{{URL}}` with WebFetch.
+2. If the file is empty or missing, try to fetch the JD from `{{URL}}` with WebFetch, then write its text word for word to `{{JD_FILE}}`, with each requirement on its own line. Step 3 reads that file.
 3. If both fail, this is a hard stop — do ALL of the following, in this exact order, and nothing else:
    - Do **NOT** write a report file to `reports/`.
    - Do **NOT** write a tracker TSV line to `batch/tracker-additions/`.
@@ -117,7 +117,7 @@ Produce a table with: detected archetype, domain, function, seniority, remote/wo
 
 #### Block B — CV Match
 
-Map each important JD requirement to exact evidence from `cv.md` or `article-digest.md`.
+Map every requirement that the JD states, required or advantageous, to exact evidence from `cv.md` or `article-digest.md`. Give each one its own table row: a match, a partial match, or a gap. Never leave one out because it is weak or minor. In the first column keep the JD's own words, also when the report is in another language (add a translation after them if it helps).
 
 Include gaps and mitigation:
 
@@ -423,6 +423,17 @@ Then include:
 - `## Extracted Keywords`
 
 Translate these human-facing headings according to `language.output` when it is not English. Keep `## Machine Summary` and YAML keys exact for downstream parsers.
+
+Then check the saved report against the JD:
+
+```bash
+node requirement-coverage.mjs reports/{{REPORT_NUM}}-{company-slug}-{{DATE}}.md "{{JD_FILE}}" --summary
+```
+
+- Add a Block B row, a match or a gap, for each listed requirement, or "not named" part of one, that Block B does not answer.
+- Then bring the rest of the report in line with a new gap: the gaps in Block B, `hard_stops` or `soft_gaps` in the Machine Summary, and, if the score changes, the score in the header, in the score table and in the Machine Summary with its `dimensions`. Use the corrected score in every later step.
+- The script compares words, not meaning. Leave a requirement as it is when the closest entry already answers it, or when the line is not a requirement.
+- If it says "Not checked", or lists parts that were "not compared", go through those requirements yourself.
 
 ### Step 4 — Generate PDF (configurable)
 

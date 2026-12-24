@@ -1,6 +1,6 @@
 # 模式: job — 完整的 A-G 维度评估
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 816ec6485900b98ba2837bfabb10522fa0b7de6f -->
 
 当候选人输入职位描述（JD文本或URL链接）时，**始终**输出以下七个维度的深度评估结果（A-F 评估 + G 真实性）：
 

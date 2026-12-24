@@ -1,6 +1,6 @@
 # Mode: oferta -- Fuld evaluering A-F
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 816ec6485900b98ba2837bfabb10522fa0b7de6f -->
 
 Når kandidaten indsætter et opslag (tekst eller URL), så lever ALTID alle 6 blokke.
 

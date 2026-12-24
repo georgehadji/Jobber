@@ -268,7 +268,7 @@ function classifySkillGaps(jdSkills, cvText) {
 }
 
 // ── Exports (for test-all.mjs and other consumers) ───────────────────
-export { extractJdSkills, skillMentionedInText, classifySkillGaps };
+export { REQUIREMENT_HEADER_RE, NON_REQUIREMENT_HEADER_RE, extractJdSkills, skillMentionedInText, classifySkillGaps };
 
 // ── CLI ──────────────────────────────────────────────────────────────
 

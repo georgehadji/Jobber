@@ -1,6 +1,6 @@
 # Modo: oferta -- Evaluación completa A-F
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 816ec6485900b98ba2837bfabb10522fa0b7de6f -->
 
 Cuando el candidato pegue una oferta (texto o URL), SIEMPRE entregar los 6 bloques.
 

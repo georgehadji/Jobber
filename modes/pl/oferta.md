@@ -1,6 +1,6 @@
 # Tryb: oferta -- Pełna ocena A-F
 
-<!-- jobber-source-sha: 304e9d731818d2cc4b2891bf42357cfe08d5f1c4 -->
+<!-- jobber-source-sha: 816ec6485900b98ba2837bfabb10522fa0b7de6f -->
 
 Gdy kandydat wkleja ofertę (tekst lub URL), ZAWSZE dostarcz wszystkie 6 bloków.
 
