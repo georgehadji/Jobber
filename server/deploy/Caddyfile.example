@@ -1,0 +1,34 @@
+# Example only: replace jobber.example with your domain. Caddy gets the certificate and redirects to HTTPS itself.
+# The app sets its own CSP and other security headers; do not add them here.
+{
+	# Caddy's error and proxy messages carry the visitor's address and the full path. Result paths hold the token that
+	# opens a visitor's CV result, so neither may reach a log file.
+	log {
+		exclude http.log.error http.handlers.reverse_proxy
+	}
+}
+
+jobber.example {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# Matches the app's 5 MB CV limit plus the form fields. The app also enforces it.
+	request_body {
+		max_size 6MB
+	}
+
+	# Caddy appends the real client address to X-Forwarded-For. With JOBBER_TRUST_PROXY=1 the app reads the LAST entry,
+	# so it is only safe when nothing but Caddy can reach the app's port (bind it to 127.0.0.1 or firewall it).
+	reverse_proxy 127.0.0.1:8787 {
+		transport http {
+			response_header_timeout 130s
+		}
+	}
+
+	# No access log on purpose: it would keep every visitor's IP address and working result links on disk,
+	# and the site says it keeps only a one-day hash of the address. The app logs route, status and duration.
+}
