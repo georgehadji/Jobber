@@ -601,9 +601,10 @@ Save full evaluation in `reports/{###}-{company-slug}-{YYYY-MM-DD}.md`.
 node requirement-coverage.mjs reports/{###}-{company-slug}-{YYYY-MM-DD}.md jds/{file}.md --summary
 ```
 
-- Add a Block B row, a match or a gap, for each listed requirement that Block B does not answer. If a new gap changes the score, update the score too.
+- Add a Block B row, a match or a gap, for each listed requirement, or "not named" part of one, that Block B does not answer.
+- Then bring the rest of the report in line with a new gap: the Gaps section, `hard_stops` or `soft_gaps` in the Machine Summary, and, if the score changes, the score in the header, in the score table and in the Machine Summary with its `dimensions`.
 - The script compares words, not meaning. Leave a requirement as it is when the closest entry already answers it, or when the line is not a requirement.
-- If it says "Not checked", go through the posting's requirements yourself.
+- If it says "Not checked", or lists parts that were "not compared", go through those requirements yourself.
 
 ### 2. Record in tracker
 

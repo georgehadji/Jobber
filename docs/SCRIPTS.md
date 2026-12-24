@@ -784,7 +784,8 @@ node copied-phrases.mjs letter.md jds/acme.md --own CVs/other/cv.md   # another 
 Lists each requirement stated in a job posting that no row or bullet in Block B of
 its report names, with the closest entry. It compares words, not meaning, so read
 what it lists. It finds requirements under English headings such as "Requirements",
-"Your profile" or "Nice to have"; duties are not checked. No network. It exits 0
+"Your profile" or "Nice to have"; duties are not checked, and lists under a heading
+it does not know are named as not compared. No network. It exits 0
 also when it finds something, and 1 when it could not check: no requirement list in
 the posting, or no Block B in the report.
 

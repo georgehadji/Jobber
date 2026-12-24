@@ -603,6 +603,8 @@ process_offer() {
   # could pre-create it as a symlink and redirect or clobber the write.
   local jd_file
   jd_file="$(mktemp "${TMPDIR:-/tmp}/batch-jd-${id}.XXXXXX")"
+  # The worker's file tools do not know Git Bash's /tmp on Windows.
+  if command -v cygpath >/dev/null 2>&1; then jd_file="$(cygpath -m "$jd_file")"; fi
 
   echo "--- Processing offer #$id: $url (report $report_num, attempt $((retries + 1)))"
 
