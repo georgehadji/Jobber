@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.31.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.30.1...jobber-v1.31.0) (2026-12-24)
+
+
+### Features
+
+* warn about layout problems in finished PDFs ([23da7c0](https://github.com/georgehadji/Jobber/commit/23da7c00a21365c6fa08aae35fa8284b821c506f))
+* warn about layout problems in finished PDFs ([90e17a5](https://github.com/georgehadji/Jobber/commit/90e17a53f84daa34570a461e5aaa9164ae5e69b8))
+
+
+### Bug Fixes
+
+* judge headings, footers and sideways text correctly in PDF layouts ([44d68f4](https://github.com/georgehadji/Jobber/commit/44d68f4190b4acf54dbd339c276a9c6a7ee5d5cf))
+
 ## [1.30.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.30.0...jobber-v1.30.1) (2026-12-24)
 
 
