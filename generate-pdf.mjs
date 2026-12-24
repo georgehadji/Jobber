@@ -29,6 +29,9 @@
  * replacement characters); findings warn by default, same as page overflow.
  * --strict-text turns that warning into a hard rejection.
  *
+ * The layout is checked too (see lib/pdf-layout.mjs): a nearly empty last page,
+ * large gaps, and headings cut off from their text. This only ever warns.
+ *
  * Requires: @playwright/test (or playwright) installed.
  * Uses Chromium headless to render the HTML and produce a clean, ATS-parseable PDF.
  */
@@ -38,6 +41,7 @@ import { readFile } from 'fs/promises';
 import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { extractPdfText, auditTextLayer } from './lib/pdf-text.mjs';
+import { checkLayout } from './lib/pdf-layout.mjs';
 import { assertFacts } from './verify-cv-facts.mjs';
 import { randomUUID } from 'node:crypto';
 import { readStyleTokens, injectThemeStyle } from './theme-style.mjs';
@@ -732,6 +736,8 @@ export async function renderHtmlToPdf(html, outputPath, opts = {}) {
       }
       console.warn(`⚠️  PDF text layer has ATS-readability findings: ${findingsMsg} Continuing because this is warning-only by default; use --strict-text to reject it.`);
     }
+
+    for (const problem of await checkLayout(pdfBuffer)) console.warn(`⚠️  PDF layout: ${problem}`);
 
     console.log(`✅ PDF generated: ${outputPath}`);
     console.log(`📊 Pages: ${pageCount}`);

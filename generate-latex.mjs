@@ -19,6 +19,7 @@ import { execFileSync } from 'child_process';
 import { existsSync, mkdirSync } from 'fs';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { assertFacts } from './verify-cv-facts.mjs';
+import { checkLayout } from './lib/pdf-layout.mjs';
 
 const MIN_SECTIONS = 4;
 
@@ -222,6 +223,7 @@ export async function compileLatexFile(absPath, content, outputPath, compileOnly
         path: targetPdf,
         sizeKB: parseFloat((pdfStat.size / 1024).toFixed(1)),
       };
+      report.layout = await checkLayout(await readFile(targetPdf));
     } catch (err) {
       report.postCompileError = `Failed to finalize PDF: ${err.message}`;
     }

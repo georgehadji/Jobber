@@ -144,7 +144,7 @@ node validate-portals.mjs --self-test
 
 ## pdf
 
-Renders an HTML file to a print-quality, ATS-parseable PDF via headless Chromium. Resolves font paths from `fonts/`, normalizes Unicode for ATS compatibility (em-dashes, smart quotes, zero-width characters), and reports page count and file size.
+Renders an HTML file to a print-quality, ATS-parseable PDF via headless Chromium. Resolves font paths from `fonts/`, normalizes Unicode for ATS compatibility (em-dashes, smart quotes, zero-width characters), and reports page count and file size. It also checks the finished pages and prints a `PDF layout:` warning for a nearly empty last page, a large gap, or a heading cut off from its text.
 
 ```bash
 npm run pdf -- input.html output.pdf
