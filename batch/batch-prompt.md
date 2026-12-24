@@ -469,6 +469,8 @@ node generate-pdf.mjs \
   --report={{REPORT_NUM}}
 ```
 
+If it prints `PDF layout:` lines, fix the HTML and rerun once: cut the least relevant lines when the last page is almost empty, and shorten a block that leaves a gap. Never invent content to fill a page.
+
 On success, use `pdf_emoji` = `✅` and set `"pdf"` to the output path in the final JSON.
 
 ATS rules:

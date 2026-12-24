@@ -146,6 +146,7 @@ const SYSTEM_PATHS = [
   'lib/latex-content.mjs',
   'lib/robots.mjs',
   'lib/pdf-text.mjs',
+  'lib/pdf-layout.mjs',
   'lib/context-budget.mjs',
   'lib/context-budget.test.mjs',
   'lib/golden-budget-analysis.mjs',

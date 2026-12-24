@@ -337,6 +337,8 @@ Run:
 node generate-cover-letter.mjs --payload /tmp/cover-payload-{company-slug}.json
 ```
 
+If it prints `PDF layout:` lines, fix them as `modes/pdf.md` describes under **Layout warnings**, and rerun. A letter with a `SHORT_LAST_PAGE` warning should be cut to one page.
+
 Report the output path and file size.
 
 ---
