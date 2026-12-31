@@ -148,10 +148,12 @@ function add() {
 
 function list() {
   const all = process.argv.includes('--all');
+  // Only pending items get a number, counted as `resolve <n>` counts them.
   const items = parseItems().filter((it) => all || !it.done);
+  let n = 0;
   if (!items.length) return process.stdout.write(all ? 'Inbox is empty.\n' : 'No pending items.\n');
-  items.forEach((it, n) => {
-    process.stdout.write(`${String(n + 1).padStart(2)}. ${it.done ? RESOLVED_BOX : PENDING_BOX} ${it.text}\n`);
+  items.forEach((it) => {
+    process.stdout.write(`${it.done ? '   ' : `${String(++n).padStart(2)}.`} ${it.done ? RESOLVED_BOX : PENDING_BOX} ${it.text}\n`);
   });
 }
 

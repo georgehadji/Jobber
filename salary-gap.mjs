@@ -75,7 +75,9 @@ export function parseAmount(raw) {
   // its last three letters.
   s = s.replace(/[€$£¥]/g, '').replace(/\s*[A-Za-z]{3}\s*$/, '').trim();
   const toNum = (numStr, kFlag) => {
-    const n = parseFloat(numStr.replace(/,/g, ''));
+    // European formats: "80.000" is 80 thousand, and a comma before one or two last digits is a decimal.
+    const plain = !kFlag && /^[1-9]\d{0,2}(\.\d{3})+(,\d{1,2})?$/.test(numStr) ? numStr.replace(/\./g, '') : numStr;
+    const n = parseFloat(plain.replace(/,(\d{1,2})$/, '.$1').replace(/,/g, ''));
     return Number.isNaN(n) ? null : (kFlag ? n * 1000 : n);
   };
   const range = s.match(/^([\d.,]+)\s*(k)?\s*[-–—]\s*([\d.,]+)\s*(k)?$/i);

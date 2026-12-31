@@ -95,12 +95,15 @@ export function resolveTrackerPath(rootDir) {
  * @returns {string}
  */
 export function artifactSlug(text) {
-  return String(text ?? '')
+  // Letters of every script: an ASCII-only filter turned each Greek or Cyrillic name into the same ''.
+  const slug = String(text ?? '').normalize('NFC')
     .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
+    .replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, '')
     .replace(/[\s_]+/g, '-')
     .replace(/^-+|-+$/g, '')
-    .slice(0, 60) || 'unknown';
+    .slice(0, 60);
+  // File systems limit a name to 255 bytes, and these letters take 2-4 bytes each.
+  return Buffer.from(slug).subarray(0, 100).toString().replace(/\uFFFD+$/, '') || 'unknown';
 }
 
 /**

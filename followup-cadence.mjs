@@ -102,7 +102,9 @@ function today() {
 }
 
 export function parseDate(dateStr) {
-  if (!dateStr || !/^\d{4}-\d{2}-\d{2}$/.test(dateStr.trim())) return null;
+  // Impossible dates (2026-06-32, 2026-02-31) are null too: an Invalid Date passes every truthiness
+  // check below and then throws in addDays(), which took the whole report down for one bad cell.
+  if (!isRealCalendarDate(String(dateStr ?? '').trim())) return null;
   return new Date(dateStr.trim());
 }
 
@@ -406,9 +408,14 @@ export function resolveReportPath(reportField, appsFile = APPS_FILE, repoRoot = 
 export function computeUrgency(status, daysSinceApp, daysSinceLastFollowup, followupCount) {
   if (status === 'applied') {
     if (followupCount >= CADENCE.applied_max_followups) return 'cold';
-    if (followupCount === 0 && daysSinceApp >= CADENCE.applied_first) return 'overdue';
+    // No readable follow-up date: measure from the application, as computeNextFollowupDate() does.
+    if (daysSinceLastFollowup === null && daysSinceApp >= CADENCE.applied_first) return 'overdue';
     if (followupCount > 0 && daysSinceLastFollowup !== null && daysSinceLastFollowup >= CADENCE.applied_subsequent) return 'overdue';
     return 'waiting';
+  }
+  // A logged follow-up restarts the clock: after it, both stages wait responded_subsequent days.
+  if ((status === 'responded' || status === 'interview') && followupCount > 0 && daysSinceLastFollowup !== null) {
+    return daysSinceLastFollowup >= CADENCE.responded_subsequent ? 'overdue' : 'waiting';
   }
   if (status === 'responded') {
     if (daysSinceApp < CADENCE.responded_initial) return 'urgent';
@@ -435,6 +442,7 @@ export function computeNextFollowupDate(status, appDate, lastFollowupDate, follo
     return addDays(parseDate(appDate), CADENCE.responded_initial);
   }
   if (status === 'interview') {
+    if (lastFollowupDate) return addDays(parseDate(lastFollowupDate), CADENCE.responded_subsequent);
     return addDays(parseDate(appDate), CADENCE.interview_thankyou);
   }
   return null;
@@ -480,6 +488,7 @@ export function analyzeFromContent(trackerContent, followupsContent = '') {
     if (!appDate) continue;
 
     const daysSinceApp = daysBetween(appDate, now);
+    // A row whose date cannot be read still counts as a sent follow-up, but gives no date.
     const appFollowups = followupsByApp.get(app.num) || [];
     const followupCount = appFollowups.length;
 
@@ -487,8 +496,7 @@ export function analyzeFromContent(trackerContent, followupsContent = '') {
     let lastFollowupDate = null;
     let daysSinceLastFollowup = null;
     if (appFollowups.length > 0) {
-      const sorted = appFollowups.sort((a, b) => (a.date > b.date ? -1 : 1));
-      lastFollowupDate = sorted[0].date;
+      lastFollowupDate = appFollowups.map(f => f.date).filter(d => parseDate(d)).sort().at(-1) ?? null;
       const lastDate = parseDate(lastFollowupDate);
       if (lastDate) daysSinceLastFollowup = daysBetween(lastDate, now);
     }
