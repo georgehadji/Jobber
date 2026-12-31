@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.31.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.0...jobber-v1.31.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* stop tracker, archive, salary and follow-up tools losing or misreading data ([62816c0](https://github.com/georgehadji/Jobber/commit/62816c02db62e97a279a20b92921c01d3843bed2))
+* stop tracker, archive, salary and follow-up tools losing or misreading data ([2b35fee](https://github.com/georgehadji/Jobber/commit/2b35fee01410f8089e7250a91f73b812c9e3af5b))
+
 ## [1.31.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.30.1...jobber-v1.31.0) (2026-12-24)
 
 
