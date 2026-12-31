@@ -70,7 +70,7 @@ try {
   asked = [];
   const greek = await save({ num: 12 });
   eq('without a report the address comes from the notes; #12 does not land in the folder of #1', [asked, readdirSync(join(root, 'data/outcomes')).sort()],
-    [['https://notes.example/12'], ['12_unknown_unknown', '1_acme_data-lead']]);
+    [['https://notes.example/12'], ['12_εταιρεία_αναλυτής', '1_acme_data-lead']]);
   eq('a Greek company and role stay readable in the file', readFileSync(greek.path, 'utf-8').split('\n')[0], '# Αναλυτής — Εταιρεία');
 
   asked = [];

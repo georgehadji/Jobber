@@ -21,6 +21,7 @@ import { writeFile, readFile } from 'fs/promises';
 import { existsSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { artifactSlug } from './tracker-utils.mjs';
 
 const ROOT = dirname(fileURLToPath(import.meta.url));
 const JDS_DIR = join(ROOT, 'jds');
@@ -98,13 +99,14 @@ if (!pipelineMode && !targetUrl) {
 
 // ── Utilities ────────────────────────────────────────────────────────────────
 
-function slugify(text) {
-  return text
-    .toLowerCase()
-    .replace(/[^\w\s-]/g, '')
-    .replace(/[\s_]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 60);
+// Two postings of one run can share company and title: number the later ones instead of overwriting.
+const usedNames = new Set();
+function pdfName(company, role) {
+  const base = `${today()}_${artifactSlug(company)}_${artifactSlug(role)}`;
+  let name = `${base}.pdf`;
+  for (let n = 2; usedNames.has(name); n++) name = `${base}-${n}.pdf`;
+  usedNames.add(name);
+  return name;
 }
 
 function today() {
@@ -234,7 +236,7 @@ async function archiveUrl(browser, url, { company: companyHint, role: roleHint }
       console.log(`HTTP ${httpStatus} — page may be closed, archiving anyway`);
     }
 
-    const filename = `${today()}_${slugify(company)}_${slugify(role)}.pdf`;
+    const filename = pdfName(company, role);
     const outputPath = join(JDS_DIR, filename);
     const reference = `local:jds/${filename}`;
 
@@ -291,7 +293,7 @@ async function main() {
       const urlCompany = extractCompanyFromUrl(url);
       const resolvedCompany = overrideCompany || company || urlCompany || 'unknown';
       const resolvedRole = overrideRole || role || 'job';
-      const filename = `${today()}_${slugify(resolvedCompany)}_${slugify(resolvedRole)}.pdf`;
+      const filename = pdfName(resolvedCompany, resolvedRole);
       const reference = `local:jds/${filename}`;
       console.log(`\n🔗  ${url}`);
       console.log(`   Company: ${resolvedCompany}`);

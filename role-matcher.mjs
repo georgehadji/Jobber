@@ -141,6 +141,17 @@ export function roleTokens(role) {
     .filter(w => (w.length > 3 || SHORT_SPECIALTY.has(w)) && !ROLE_STOPWORDS.has(w));
 }
 
+// Numbered levels: "Engineer II" and "Engineer III" are two requisitions, but the tokenizer drops
+// words this short, so the titles looked identical. "I" and "V" count only at the end of a title part.
+const LEVEL_NUMBERS = { i: 1, ii: 2, iii: 3, iv: 4, v: 5 };
+
+function extractLevel(title) {
+  const m = /\b(?:(ii|iii|iv)|(?:level |l)([1-9])|(i|v|[1-9])(?=\s*(?:$|[,(|–—-])))\b/.exec(normalizeTitle(title));
+  if (!m) return null;
+  const level = m[1] || m[2] || m[3];
+  return LEVEL_NUMBERS[level] ?? Number(level);
+}
+
 function extractSeniorities(title) {
   return new Set(
     normalizeTitle(title)
@@ -191,6 +202,11 @@ export function roleFuzzyMatch(a, b) {
     const lone = senA.size > 0 ? senA : senB;
     if ([...lone].some(s => SUB_BASELINE_SENIORITY.has(s))) return false;
   }
+
+  // Two stated levels that differ are two openings; one stated level is a loose rewrite, as before.
+  const levelA = extractLevel(a);
+  const levelB = extractLevel(b);
+  if (levelA !== null && levelB !== null && levelA !== levelB) return false;
 
   const wordsA = [...new Set(roleTokens(a))];
   const wordsB = [...new Set(roleTokens(b))];
