@@ -50,9 +50,12 @@ const CV_FILE = process.env.JOBBER_CV || join(JOBBER, 'cv.md');
 const ARTICLE_DIGEST_FILE = process.env.JOBBER_ARTICLE_DIGEST || join(JOBBER, 'article-digest.md');
 
 // Normalize a title/heading for duplicate detection: lowercase, collapse to
-// alphanumerics only. "FraudShield", "Fraud-Shield", "fraud shield" all match.
+// letters and digits in any script, so Greek/Cyrillic/CJK names keep a non-empty
+// key. "FraudShield", "Fraud-Shield", "fraud shield" all match. NFC makes composed
+// and decomposed accents equal; marks stay because Hindi vowels are marks, but
+// emoji variation selectors go.
 export function normalizeKey(s) {
-  return typeof s === 'string' ? s.toLowerCase().replace(/[^a-z0-9]+/g, '') : '';
+  return typeof s === 'string' ? s.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{Mn}\p{Mc}\p{N}]|\p{VS}/gu, '') : '';
 }
 
 // Split a markdown doc into the block belonging to a `## <section>` heading:
