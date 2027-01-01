@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.32.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.32.0...jobber-v1.32.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* stop a crafted PDF from hanging text extraction ([351c212](https://github.com/georgehadji/Jobber/commit/351c21201ed41276952f961ccc6fbbc42eb43c82))
+* stop a crafted PDF from hanging text extraction ([9af8199](https://github.com/georgehadji/Jobber/commit/9af8199069ec3da9e4b7baba91676c3c767f0e36))
+
 ## [1.32.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.4...jobber-v1.32.0) (2027-01-01)
 
 
