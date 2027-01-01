@@ -380,11 +380,11 @@ eq('91 days -> NOT flagged', detectReposts([
   row({ url: 'https://x.com/2', date: d('2026-04-02'), dateStr: '2026-04-02' }),
 ], 90).length, 0);
 
-// Window = 0: same-day only
-eq('window=0, same day, different URL -> flagged', detectReposts([
+// Window = 0: a repost needs two different days, so nothing can fit
+eq('window=0, same day, different URL -> NOT flagged', detectReposts([
   row({ url: 'https://x.com/1', date: d('2026-01-01'), dateStr: '2026-01-01' }),
   row({ url: 'https://x.com/2', date: d('2026-01-01'), dateStr: '2026-01-01' }),
-], 0).length, 1);
+], 0).length, 0);
 
 eq('window=0, 1 day apart -> NOT flagged', detectReposts([
   row({ url: 'https://x.com/1', date: d('2026-01-01'), dateStr: '2026-01-01' }),
@@ -483,10 +483,10 @@ eq('unsorted: firstSeen = 2026-01-01', unsortedResult[0]?.firstSeen, '2026-01-01
 eq('unsorted: lastSeen = 2026-03-01', unsortedResult[0]?.lastSeen, '2026-03-01');
 
 // Same date, different URLs
-eq('same date, different URLs -> flagged', detectReposts([
+eq('same date, different URLs -> parallel listings, NOT flagged', detectReposts([
   row({ url: 'https://x.com/1', date: d('2026-01-01'), dateStr: '2026-01-01' }),
   row({ url: 'https://x.com/2', date: d('2026-01-01'), dateStr: '2026-01-01' }),
-], 90).length, 1);
+], 90).length, 0);
 
 // ============================================================================
 // 7. URL deduplication
