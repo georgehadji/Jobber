@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.31.2](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.1...jobber-v1.31.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* keep trackers without a PDF column intact and honour --expect=text ([18583a0](https://github.com/georgehadji/Jobber/commit/18583a0095b8523bafa1643d7caaf1c7d6a87827))
+
 ## [1.31.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.0...jobber-v1.31.1) (2026-12-31)
 
 
