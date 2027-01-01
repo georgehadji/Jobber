@@ -9,6 +9,19 @@ const __dirname = fileURLToPath(new URL('.', import.meta.url));
 const batchStateFile = join(__dirname, 'batch', 'batch-state.tsv');
 const reportsDir = join(__dirname, 'reports');
 
+// What modes/pdf.md needs: reading and writing files, loading the posting, and these scripts. Not a
+// sandbox: the worker still reads the CV and can open web pages.
+const SCRIPTS = ['browser-extract', 'build-cv-html', 'cv-coverage', 'cv-templates', 'find', 'generate-pdf', 'jd-similarity', 'jd-skill-gap', 'posting-guard', 'verify-cv-facts'];
+const ALLOWED_TOOLS = [
+  'Read', 'Glob', 'Grep', 'Write', 'Edit', 'WebFetch', 'WebSearch',
+  ...SCRIPTS.map((s) => `Bash(node ${s}.mjs *)`),
+  'Bash(npm run application:init *)', 'Bash(npm run jd:similarity *)',
+].join(',');
+// The deny list of batch/batch-runner.sh, plus the files behind the scripts above: a worker that
+// could rewrite them could run anything.
+const DENIED_TOOLS = 'Bash(curl *),Bash(wget *),Bash(ssh *),Bash(scp *),Bash(sftp *),Bash(rsync *),Bash(nc *),PowerShell'
+  + ',Edit(*.mjs),Edit(*.cjs),Edit(*.js),Edit(package.json),Edit(node_modules/**)';
+
 function usage() {
   console.log(`jobber batch tailor — bulk generate tailored CVs for high-scoring batch jobs
 
@@ -81,11 +94,11 @@ for (let i = 0; i < toProcess.length; i++) {
   
   const claudeArgs = [
     '-p',
-    '--dangerously-skip-permissions',
-    // This worker opens the posting too: same limits as batch/batch-runner.sh.
+    // The worker reads an untrusted posting, so it gets only the tools below: `dontAsk` refuses the rest.
+    '--permission-mode', 'dontAsk',
+    '--allowedTools', ALLOWED_TOOLS,
     '--strict-mcp-config',
-    '--disallowedTools',
-    'Bash(curl *),Bash(wget *),Bash(ssh *),Bash(scp *),Bash(sftp *),Bash(rsync *),Bash(nc *),PowerShell',
+    '--disallowedTools', DENIED_TOOLS,
     '--append-system-prompt-file',
     'modes/pdf.md',
     prompt
