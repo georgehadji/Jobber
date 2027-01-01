@@ -46,6 +46,7 @@ All scripts live in the project root as `.mjs` modules. Most are exposed via
 | `npm run copied-phrases` | `copied-phrases.mjs` | List phrases a draft copied from the job posting |
 | `npm run save-posting` | `save-posting.mjs` | Save the text of a posting with your application |
 | `npm run requirement-coverage` | `requirement-coverage.mjs` | List posting requirements that a report left out |
+| `npm run cv-coverage` | `cv-coverage.mjs` | Count the posting keywords a tailored CV contains |
 | `npm run gemini:eval` | `gemini-eval.mjs` | Evaluate a JD with Google Gemini (free-tier alternative) |
 | `npm run ollama:eval` | `ollama-eval.mjs` | Evaluate a JD with a local Ollama model |
 | `npm run openai:eval` | `openai-eval.mjs` | Evaluate a JD via any OpenAI-compatible endpoint |
@@ -795,6 +796,24 @@ the posting, or no Block B in the report.
 
 ```bash
 node requirement-coverage.mjs reports/042-acme-2026-01-15.md jds/acme.md --summary
+```
+
+---
+
+## cv-coverage
+
+Counts how many keywords of a job posting a tailored CV contains. It prints two
+percentages: keywords found anywhere, and keywords found in experience, projects,
+education or certifications. Keywords that stand only in the summary or the skills
+are listed apart. Known spellings count as one skill ("k8s" and "Kubernetes");
+otherwise it compares wording, so "pipeline" does not match "pipelines". No network.
+
+The first argument is the JSON payload the CV was built from. With `--text`, the
+text of the finished PDF decides whether a keyword is found. It exits 1 when it
+could not count, for example without keywords.
+
+```bash
+node cv-coverage.mjs /tmp/cv-jane-acme.json --keywords "Python, CI/CD" --text output/cv-jane-acme-2026-01-15.txt --summary
 ```
 
 ---
