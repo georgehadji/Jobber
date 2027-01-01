@@ -53,6 +53,17 @@ if (tmp) {
     r = cli('resolve', '3');
     eq('(d) control: same call without --expect resolves the WRONG item (delta new)', [r.status, lines().filter((l) => box(l) === 'x').some((l) => l.includes('delta new'))], [0, true]);
 
+    // the `--expect=text` spelling guards too; it must never be ignored
+    seed();
+    const eqBefore = read();
+    r = cli('resolve', '2', '--expect=alpha');
+    eq('mismatching --expect=text refuses and writes nothing', [r.status !== 0, /does not contain/.test(r.err), read() === eqBefore], [true, true, true]);
+    r = cli('resolve', '2', '--expect=beta follow-up', '--result=ok');
+    eq('control: matching --expect=text resolves item 2 and keeps --result=text', [r.status, lines().map(box), /→ result: ok$/.test(lines()[1])], [0, [' ', 'x', ' '], true]);
+    seed();
+    r = cli('resolve', '1', '--expect=');
+    eq('empty --expect= refuses for its own reason', [r.status !== 0, /--expect needs the text/.test(r.err)], [true, true]);
+
     // --expect with no value is rejected rather than ignored
     seed();
     const s2 = read();

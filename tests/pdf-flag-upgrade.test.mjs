@@ -41,3 +41,27 @@ for (const script of ['merge-tracker.mjs', 'sync-pdf-flags.mjs']) {
     eq(`control: ${script} does not report the upgradable rows as unrecognised`, /unrecognised PDF cell "(❌|—|-|✅)"/.test(r.stdout), false);
   } finally { rmSync(tmp, { recursive: true, force: true }); }
 }
+
+// A tracker without a PDF column (PDF is not a required header): the sync must not add a cell.
+{
+  const head = '# Applications Tracker\n\n| # | Date | Company | Role | Score | Status | Report | Notes |\n|---|------|---------|------|-------|--------|--------|-------|\n';
+  const noPdfCol = `${head}| 1 | 2026-01-01 | Acme | Eng | 4.0/5 | Evaluated | [1](reports/1-acme.md) | keep me |\n`;
+  const withCol = TRACKER;
+  const merge = (text) => {
+    let tmp, env, tracker;
+    try {
+      tmp = mkdtempSync(join(tmpdir(), 'jobber-pdfcol-'));
+      for (const d of ['data', 'reports', 'additions']) mkdirSync(join(tmp, d));
+      tracker = join(tmp, 'data', 'applications.md');
+      writeFileSync(tracker, text); writeFileSync(join(tmp, 'data', 'pdf-index.tsv'), INDEX);
+      env = { ...process.env, JOBBER_TRACKER: tracker, JOBBER_ADDITIONS: join(tmp, 'additions'), JOBBER_PDF_INDEX: join(tmp, 'data', 'pdf-index.tsv') };
+    } catch (e) { warn(`no-PDF-column fixture could not be built: ${e.message}`); return null; }
+    try {
+      const r = spawnSync(NODE, [join(ROOT, 'merge-tracker.mjs')], { cwd: tmp, env, encoding: 'utf-8', timeout: 60000 });
+      return { status: r.status, text: readFileSync(tracker, 'utf-8') };
+    } finally { rmSync(tmp, { recursive: true, force: true }); }
+  };
+  const bare = merge(noPdfCol), control = merge(withCol);
+  if (bare) eq('merge-tracker leaves a tracker without a PDF column unchanged', [bare.status, bare.text], [0, noPdfCol]);
+  if (control) eq('control: the same index does upgrade a tracker that has the column', [control.status, cells(control.text)[0]], [0, G]);
+}

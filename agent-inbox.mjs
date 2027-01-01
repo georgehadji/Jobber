@@ -134,8 +134,10 @@ function parseItems() {
 }
 
 function opt(name, def = '') {
-  const i = process.argv.indexOf('--' + name);
+  const flag = '--' + name;
+  const i = process.argv.findIndex((a) => a === flag || a.startsWith(flag + '='));
   if (i < 0) return def;
+  if (process.argv[i] !== flag) return process.argv[i].slice(flag.length + 1);
   const v = process.argv[i + 1];
   return v && !v.startsWith('--') ? v : def;
 }
@@ -168,7 +170,7 @@ function resolve() {
   const n = Number(process.argv[3]);
   if (!Number.isInteger(n) || n < 1) fail('resolve needs a 1-based item number (see `list`)');
   const result = oneLine(opt('result'));
-  const hasExpect = process.argv.includes('--expect');
+  const hasExpect = process.argv.some((a) => a === '--expect' || a.startsWith('--expect='));
   const expect = norm(opt('expect'));
   if (hasExpect && !expect) fail('--expect needs the text item N should contain, e.g. --expect "acme.com/jobs/42"');
   const out = existsSync(PATH) ? locked(() => {

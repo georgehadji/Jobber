@@ -291,7 +291,8 @@ function loadPdfIndex() {
  */
 function syncPdfFlags(existingApps, appLines, pdfIndex) {
   let changed = 0;
-  if (pdfIndex.size === 0) return changed;
+  // No PDF column in this tracker: buildRow would add a cell and shift Report and Notes.
+  if (pdfIndex.size === 0 || COLMAP.pdf == null) return changed;
 
   for (const app of existingApps) {
     const reportNum = extractReportNum(app.report);
