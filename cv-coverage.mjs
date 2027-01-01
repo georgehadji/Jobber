@@ -18,7 +18,7 @@ const LISTED = ['summary', 'competencies', 'skills'];
 const MAX_KEYWORDS = 100;
 
 /** @param {string} s */
-const clean = (s) => s.normalize('NFKC').replace(/<\/?[a-z][^>]*>|\*\*/gi, '').replace(/\s+/g, ' ').trim();
+const clean = (s) => s.normalize('NFKC').replace(/\s+/g, ' ').trim();
 
 /** Letters and digits only. @param {string} s */
 const squash = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');

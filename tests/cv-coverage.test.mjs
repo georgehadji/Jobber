@@ -15,7 +15,7 @@ const CV = {
   candidate: { name: 'Jane Terraform' },
   summary: 'Engineer who takes products go to market.',
   competencies: ['Kafka'],
-  experience: [{ company: 'Acme', role: 'Lead', bullets: ['Ran <strong>k8s</strong> clusters in C++', 'Wrote JavaScript and data\n pipelines'] }],
+  experience: [{ company: 'Acme', role: 'Lead', bullets: ['Ran k8s\n clusters in C++', 'Wrote JavaScript and data\n pipelines'] }],
   projects: [{ name: 'Χάρτης', tech: 'PostgreSQL', description: 'Ανάλυση δεδομένων' }],
   skills: [{ category: 'Languages', items: ['Python', 'Rust'] }],
 };
@@ -23,7 +23,7 @@ const kinds = (words, text) => { const r = cvCoverage(CV, words, text); return [
 
 eq('a keyword in the experience is backed, one in the skills is only listed, the rest is missing', kinds(['Data pipelines', 'Python', 'Kafka', 'Docker']), [['Data pipelines'], ['Python', 'Kafka'], ['Docker']]);
 eq('other spellings of a skill match', kinds(['Kubernetes', 'Postgres']), [['Kubernetes', 'Postgres'], [], []]);
-eq('a hit quotes its line without markup', cvCoverage(CV, ['Kubernetes']).evidenced[0].line, 'Ran k8s clusters in C++');
+eq('a hit quotes its line on one line', cvCoverage(CV, ['Kubernetes']).evidenced[0].line, 'Ran k8s clusters in C++');
 eq('Java is not JavaScript, C is not C++, Go is not "go to market"', kinds(['Java', 'C', 'Go', 'C++', 'JavaScript']), [['C++', 'JavaScript'], [], ['Java', 'C', 'Go']]);
 eq('"Go" itself is found', cvCoverage({ experience: ['Services in Go and SQL'] }, ['Go', 'golang']).evidenced.length, 1);
 eq('Greek keywords match whole words', kinds(['Ανάλυση δεδομένων', 'Ανάλυσ']), [['Ανάλυση δεδομένων'], [], ['Ανάλυσ']]);
