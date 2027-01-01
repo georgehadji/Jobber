@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.1](https://github.com/georgehadji/Jobber/compare/web-v0.7.0...web-v0.7.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** update web and dashboard packages with known vulnerabilities ([94dee3f](https://github.com/georgehadji/Jobber/commit/94dee3fcf67f0db85c0eaa104f11f7386f7137d9))
+* **deps:** update web and dashboard packages with known vulnerabilities ([0f8a212](https://github.com/georgehadji/Jobber/commit/0f8a212fb52585aa11b216d4969ea357ad4f4359))
+
 ## [0.7.0](https://github.com/georgehadji/Jobber/compare/web-v0.6.1...web-v0.7.0) (2026-12-23)
 
 
