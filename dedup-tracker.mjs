@@ -35,6 +35,7 @@ mkdirSync(dirname(APPS_FILE), { recursive: true });
 // (labels, ids, aliases), then the shared extra spellings (D2). Unknown -> 0 (conservative).
 const STATUS_MACHINE = loadMachine(APPLICATION_STATUS);
 const APPLIED_RANK = stateRank(STATUS_MACHINE, 'applied');
+const REJECTED_RANK = stateRank(STATUS_MACHINE, 'rejected');
 
 /**
  * Normalize a company name into the grouping key used by deduplication.
@@ -94,13 +95,16 @@ function statusRank(status) {
  *
  * Rows at Applied or later have user-visible history that dedup must preserve
  * unless the duplicate relationship is exact. This guard prevents fuzzy title
- * matches from silently deleting an active application record.
+ * matches from silently deleting an active application record. Rejected ranks
+ * below Evaluated for status promotion, but it proves an application was sent,
+ * so it is protected the same way.
  *
  * @param {string} status - Raw status value from the tracker row.
- * @returns {boolean} True when the row is Applied, Responded, Interview, or Offer.
+ * @returns {boolean} True when the row is Applied, Responded, Interview, Offer, Hired, or Rejected.
  */
 function isAdvancedStatus(status) {
-  return statusRank(status) >= APPLIED_RANK;
+  const rank = statusRank(status);
+  return rank >= APPLIED_RANK || rank === REJECTED_RANK;
 }
 
 /**
@@ -124,17 +128,20 @@ function extractReportNum(reportStr) {
  *
  * Exact identity is stronger than fuzzy role matching. If two rows share the
  * same tracker number or bracketed report number, dedup may treat them as the
- * same record even when an advanced status is present.
+ * same record even when an advanced status is present. Tracker numbers can
+ * collide (#1704), so a shared number alone does not join two different roles
+ * whose report numbers also differ.
  *
  * @param {object} a - First parsed applications.md row.
  * @param {object} b - Second parsed applications.md row.
  * @returns {boolean} True when both rows represent the same report identity.
  */
 function sameReportIdentity(a, b) {
-  if (a.num === b.num) return true;
   const reportA = extractReportNum(a.report);
   const reportB = extractReportNum(b.report);
-  return reportA !== null && reportA === reportB;
+  if (reportA !== null && reportA === reportB) return true;
+  if (a.num !== b.num) return false;
+  return reportA === null || reportB === null || normalizeRole(a.role) === normalizeRole(b.role);
 }
 
 /**

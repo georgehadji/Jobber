@@ -1,12 +1,12 @@
 # Режим: pipeline — Очередь URL (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Обрабатывает URL вакансий из `data/pipeline.md`. Пользователь добавляет URL когда угодно, затем запускает `/jobber pipeline` для обработки.
 
 ## Workflow
 
-1. **Прочитать** `data/pipeline.md` → найти `- [ ]` в секции "Ожидающие" (или "Pendientes" / "Pending" — pipeline.md может содержать заголовки на любом языке)
+1. **Прочитать** `data/pipeline.md` → найти `- [ ]` в секции "Ожидающие" (или "Pendientes" / "Pending" — pipeline.md может содержать заголовки на любом языке). Сначала запустите `node deadlines.mjs --expire --summary`: строки с прошедшей датой `closes:` переносятся в "Обработанные", а вакансии, которые закрываются в ближайшие 7 дней, выводятся списком. Обработайте их первыми и перенесите дату в `closing_date` отчёта.
 2. **Для каждого URL**:
    a. Зарезервировать следующий `REPORT_NUM` атомарно, запустив `node reserve-report-num.mjs` (и освободить маркер, запустив `node reserve-report-num.mjs --release <num>` после записи отчета)
    b. **Извлечь JD** через Playwright → WebFetch → WebSearch
@@ -36,7 +36,7 @@
 ## Определение JD из URL
 
 1. **Playwright (предпочтительно):** `browser_navigate` + `browser_snapshot`. Работает со всеми SPA.
-   - **Опционально — CLI-экстрактор (`scan.extractor: cli` в `config/profile.yml`):** вместо этого запустите `node browser-extract.mjs <url>` (`--mode jd`) — компактный `{ "url", "title", "text" }`, меньше токенов (зависит от портала). При ошибке или отсутствии **молча** откатывайтесь на `browser_navigate` + `browser_snapshot`.
+   - **Опционально — CLI-экстрактор (`scan.extractor: cli` в `config/profile.yml`):** вместо этого запустите `node browser-extract.mjs <url>` (`--mode jd`) — компактный `{ "url", "title", "text", "warnings"? }`, меньше токенов (зависит от портала). При ошибке или отсутствии **молча** откатывайтесь на `browser_navigate` + `browser_snapshot`. Покажите пользователю все `warnings`.
 2. **WebFetch (fallback):** Для статических страниц.
 3. **WebSearch (последний ресурс):** Поиск на вторичных порталах.
 

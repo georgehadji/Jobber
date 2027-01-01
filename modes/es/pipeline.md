@@ -1,12 +1,12 @@
 # Modo: pipeline -- Bandeja de URLs (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Procesa las URLs de ofertas acumuladas en `data/pipeline.md`. El candidato añade URLs cuando quiere y luego lanza `/jobber pipeline` para procesarlas todas de una vez.
 
 ## Workflow
 
-1. **Leer** `data/pipeline.md` -> encontrar los ítems `- [ ]` en la sección "Pendientes" / "Pending" / "En attente"
+1. **Leer** `data/pipeline.md` -> encontrar los ítems `- [ ]` en la sección "Pendientes" / "Pending" / "En attente". Antes, ejecuta `node deadlines.mjs --expire --summary`: mueve a "Procesadas" las filas cuya fecha `closes:` ya pasó y muestra las ofertas que cierran en 7 días. Procesa esas primero y copia la fecha a `closing_date` en el informe.
 2. **Para cada URL pendiente**:
    a. Reservar el siguiente `REPORT_NUM` secuencial de forma atómica ejecutando `node reserve-report-num.mjs` (y liberar el sentinel ejecutando `node reserve-report-num.mjs --release <num>` una vez escrito el report)
    b. **Extraer la oferta** con Playwright (`browser_navigate` + `browser_snapshot`) -> WebFetch -> WebSearch
@@ -38,7 +38,7 @@ Procesa las URLs de ofertas acumuladas en `data/pipeline.md`. El candidato añad
 ## Detección inteligente de la oferta desde la URL
 
 1. **Playwright (preferido):** `browser_navigate` + `browser_snapshot`. Funciona con todas las SPAs.
-   - **Opcional — extractor CLI (`scan.extractor: cli` en `config/profile.yml`):** ejecuta `node browser-extract.mjs <url>` (`--mode jd`) en su lugar — `{ "url", "title", "text" }` compacto, menos tokens (según el portal). **Recurre en silencio** a `browser_navigate` + `browser_snapshot` si falla o no está disponible.
+   - **Opcional — extractor CLI (`scan.extractor: cli` en `config/profile.yml`):** ejecuta `node browser-extract.mjs <url>` (`--mode jd`) en su lugar — `{ "url", "title", "text", "warnings"? }` compacto, menos tokens (según el portal). **Recurre en silencio** a `browser_navigate` + `browser_snapshot` si falla o no está disponible. Muestra al usuario cualquier `warnings`.
 2. **WebFetch (fallback):** Para páginas estáticas o cuando Playwright no está disponible.
 3. **WebSearch (último recurso):** Buscar en portales secundarios que indexen la oferta.
 

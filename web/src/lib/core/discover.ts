@@ -15,12 +15,15 @@ export function assembleDedupContext(): { urls: Set<string>; lines: string[] } {
   const companies = new Set<string>();
   const roles = new Set<string>();
 
-  // scan-history.tsv col 0 = url (every URL ever surfaced)
+  // scan-history.tsv col 0 = url (every URL ever surfaced), col 5 = status.
+  // An `unreachable` row is a failed fetch, not a posting the user has seen.
   try {
     const tsv = fs.readFileSync(path.join(jobberRoot(), "data", "scan-history.tsv"), "utf8");
     const rows = tsv.split("\n");
     for (let i = 1; i < rows.length; i++) {
-      const url = rows[i].split("\t")[0]?.trim();
+      const cols = rows[i].split("\t");
+      const url = cols[0]?.trim();
+      if (cols[5]?.trim() === "unreachable") continue;
       if (url && /^https?:\/\//i.test(url)) urls.add(canon(url));
     }
   } catch {

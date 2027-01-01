@@ -38,6 +38,7 @@ import path from 'path';
 import * as yaml from 'js-yaml';
 
 import { makeHttpCtx } from './providers/_http.mjs';
+import { closingDay, isPast, localToday } from './lib/closing-date.mjs';
 import { buildTrustValidator } from './providers/_trust-validator.mjs';
 import { loadProviders, resolveProvider } from './providers/_registry.mjs';
 import { mergeProviderPlugins } from './plugins/_engine.mjs';
@@ -48,7 +49,7 @@ import { indexEmployerBoards, crossCheckEmployerBoards } from './lib/employer-bo
 import { resolveColumns, parseTrackerRow } from './tracker-parse.mjs';
 import { normalizeCompany } from './tracker-utils.mjs';
 import { normalizeCompanyName } from './lib/company-name.mjs';
-import { appendPending } from './lib/pipeline-inbox.mjs';
+import { appendPending, parseInbox } from './lib/pipeline-inbox.mjs';
 import { withPortalHealthLock } from './portal-health-lock.mjs';
 import { SCAN_STATUS, COOLDOWN_PREFIX } from './lib/scan-history-status.mjs';
 import { computeConsecutiveFailures, computePortalSkipTargets, parsePortalHealthTsv } from './lib/portal-health.mjs';
@@ -925,6 +926,8 @@ export function shouldDedupScanHistoryRow({ firstSeen, status = SCAN_STATUS.ADDE
     if (expiredAge == null) return true;
     return expiredAge < recheckExpiredAfterDays;
   }
+  // One failed fetch proves nothing; seenUrlsFromHistory gives up after several.
+  if (status === SCAN_STATUS.UNREACHABLE) return false;
   if (status !== SCAN_STATUS.ADDED) return true;
   if (recheckAfterDays == null) return true;
   const ageDays = daysBetweenIsoDates(firstSeen, today);
@@ -999,26 +1002,52 @@ export function normalizeUrlForDedup(url) {
   return parsed.toString();
 }
 
-export function loadSeenUrls(policy = {}) {
+// A posting that could not be opened is retried until it has failed this many
+// times in a row over at least this many days, then treated as seen (modes/scan.md 7.5).
+const UNREACHABLE_MAX_ATTEMPTS = 3;
+const UNREACHABLE_MIN_SPAN_DAYS = 2;
+
+/**
+ * URLs in scan-history.tsv text that a scan must not surface again.
+ *
+ * @param {string} text - Raw data/scan-history.tsv content, header included.
+ * @param {{ recheckAfterDays?: number|null, today?: string }} [policy]
+ * @returns {{ seen: Set<string>, recheckEligible: number }} Keys are normalizeUrlForDedup() output.
+ */
+export function seenUrlsFromHistory(text, policy = {}) {
   const seen = new Set();
+  const failedDates = new Map();
   let recheckEligible = 0;
-
-  // scan-history.tsv
-  if (existsSync(SCAN_HISTORY_PATH)) {
-    const lines = readFileSync(SCAN_HISTORY_PATH, 'utf-8').split('\n');
-    for (const line of lines.slice(1)) { // skip header
-      const [url, firstSeen, , , , status = SCAN_STATUS.ADDED] = line.split('\t');
-      if (!url) continue;
-      if (shouldDedupScanHistoryRow({ firstSeen, status }, policy)) seen.add(normalizeUrlForDedup(url));
-      else recheckEligible++;
+  for (const line of text.split(/\r?\n/).slice(1)) { // skip header
+    const [url, firstSeen, , , , status = SCAN_STATUS.ADDED] = line.split('\t');
+    if (!url) continue;
+    const key = normalizeUrlForDedup(url);
+    if (status === SCAN_STATUS.UNREACHABLE) {
+      failedDates.set(key, [...(failedDates.get(key) || []), firstSeen]);
+      continue;
     }
+    failedDates.delete(key); // rows are in append order: it opened, so older failures are over
+    if (shouldDedupScanHistoryRow({ firstSeen, status }, policy)) seen.add(key);
+    else recheckEligible++;
   }
+  for (const [key, dates] of failedDates) {
+    if (dates.length < UNREACHABLE_MAX_ATTEMPTS) continue;
+    dates.sort();
+    if (daysBetweenIsoDates(dates[0], dates[dates.length - 1]) >= UNREACHABLE_MIN_SPAN_DAYS) seen.add(key);
+  }
+  return { seen, recheckEligible };
+}
 
-  // pipeline.md — extract URLs from checkbox lines
+export function loadSeenUrls(policy = {}) {
+  const { seen, recheckEligible } = seenUrlsFromHistory(
+    existsSync(SCAN_HISTORY_PATH) ? readFileSync(SCAN_HISTORY_PATH, 'utf-8') : '',
+    policy,
+  );
+
+  // pipeline.md — the URL of every row: pending, error, processed and `~~expired~~`
   if (existsSync(PIPELINE_PATH)) {
-    const text = readFileSync(PIPELINE_PATH, 'utf-8');
-    for (const match of text.matchAll(/- \[[ x!]\] (https?:\/\/\S+)/g)) {
-      seen.add(normalizeUrlForDedup(match[1]));
+    for (const row of parseInbox(readFileSync(PIPELINE_PATH, 'utf-8'))) {
+      if (row.url) seen.add(normalizeUrlForDedup(row.url));
     }
   }
 
@@ -1268,7 +1297,14 @@ export function normalizeRoleForDedup(role) {
     if (!match || !isRoleLocationSuffix(match[1])) break;
     title = title.slice(0, match.index).trimEnd();
   }
-  return title.replace(/[^a-z0-9]+/g, ' ').trim();
+  // Letters of every script count: an ASCII-only filter reduced a whole Greek or
+  // Japanese title to '', so all such roles at one company shared a key and only
+  // the first was ever surfaced. Latin/Greek accents fold; C++ and C# stay apart.
+  return title
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC')
+    .replace(/(?<=[\p{L}\p{N}])(?:\+\+|#)/gu, (s) => (s === '#' ? 'sharp' : 'plusplus'))
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim();
 }
 
 /**
@@ -1551,9 +1587,11 @@ export function formatPipelineOffer(offer) {
   // 1/3/4/5-column contract in modes/pipeline.md intact.
   const posted = postedAtIsoDate(offer.postedAt);
   if (posted) line = `${line} | posted: ${posted}`;
+  const closes = closingDay(offer.closesAt);
+  if (closes) line = `${line} | closes: ${closes}`;
   // Labeled trust/legitimacy segment (#1743) — rides like posted:/note:, emitted
   // only when the scanner flagged the posting (score < 100). Ordered after
-  // posted:, before note:, for a stable serialization.
+  // posted: and closes:, before note:, for a stable serialization.
   const trust = formatTrustSegment(offer);
   if (trust) line = `${line} | ${trust}`;
   // Labeled external posting-history segment — after trust:, before note:.
@@ -2171,6 +2209,8 @@ async function main() {
   let totalFilteredLocation = 0;
   let totalFilteredPostingAge = 0;
   let totalFilteredPostedDate = 0;
+  let totalFilteredClosed = 0;
+  const today = localToday();
   let totalFilteredSalary = 0;
   let totalFilteredContent = 0;
   let totalFilteredCountryEligibility = 0;
@@ -2285,6 +2325,10 @@ async function main() {
         }
         if (!postingAgeFilter(job.postedAt)) {
           totalFilteredPostingAge++;
+          continue;
+        }
+        if (isPast(closingDay(job.closesAt), today)) {
+          totalFilteredClosed++;
           continue;
         }
         if (!postedDateFilter(job.postedAt)) {
@@ -2459,6 +2503,7 @@ async function main() {
   if (postedAfter || postedBefore) {
     console.log(`Filtered by posted date: ${totalFilteredPostedDate} removed`);
   }
+  if (totalFilteredClosed > 0) console.log(`Already closed:        ${totalFilteredClosed} removed`);
   if (config.salary_filter || totalFilteredSalary > 0) {
     console.log(`Filtered by salary:    ${totalFilteredSalary} removed`);
   }
@@ -2641,6 +2686,7 @@ async function main() {
       filteredBlacklist: totalFilteredBlacklist,
       filteredVisa: totalFilteredVisa,
       filteredPostedDate: totalFilteredPostedDate,
+      filteredClosed: totalFilteredClosed,
       filteredCountryEligibility: totalFilteredCountryEligibility,
     });
   }

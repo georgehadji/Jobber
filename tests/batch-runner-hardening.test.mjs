@@ -24,6 +24,7 @@ const FAKE_WORKER = (jsonBlock) => [
   'mkdir -p "$PWD/reports"',
   'echo started >> "$PWD/batch/claude-invocations.txt"',
   'echo "# report" > "$PWD/reports/001-fixture.md"',
+  'printf "%s\\n" "$@" > "$PWD/batch/args-seen.txt"',
   'while [[ $# -gt 0 ]]; do',
   '  if [[ "$1" == "--append-system-prompt-file" ]]; then cp "$2" "$PWD/batch/prompt-seen.md"; fi',
   '  shift',
@@ -92,6 +93,12 @@ const stateRow = (fx) => (readFileSync(join(fx.batchDir, 'batch-state.tsv'), 'ut
   if (fx) {
     runner(fx);
     const seen = existsSync(join(fx.batchDir, 'prompt-seen.md')) ? readFileSync(join(fx.batchDir, 'prompt-seen.md'), 'utf-8') : '';
+    // Workers read untrusted postings unprompted: upload commands must be denied, as one argument
+    // followed by another flag, or the variadic option would swallow the prompt.
+    const args = existsSync(join(fx.batchDir, 'args-seen.txt')) ? readFileSync(join(fx.batchDir, 'args-seen.txt'), 'utf-8').split('\n') : [];
+    const deny = args.indexOf('--disallowedTools');
+    eq('the worker is started with the upload tools denied', ['Bash(curl *)', 'Bash(wget *)', 'Bash(ssh *)', 'Bash(scp *)', 'PowerShell'].filter((t) => !(args[deny + 1] || '').split(',').includes(t)), []);
+    eq('...in one argument, with the next flag right after it', args[deny + 2], '--append-system-prompt-file');
     eq('the URL line of the resolved prompt is the exact URL', seen.split('\n').find((l) => l.startsWith('URL=')), `URL=${url}`);
     rmSync(fx.tmp, { recursive: true, force: true });
   }

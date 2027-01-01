@@ -1,5 +1,147 @@
 # Changelog
 
+## [1.31.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.0...jobber-v1.31.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* stop tracker, archive, salary and follow-up tools losing or misreading data ([62816c0](https://github.com/georgehadji/Jobber/commit/62816c02db62e97a279a20b92921c01d3843bed2))
+* stop tracker, archive, salary and follow-up tools losing or misreading data ([2b35fee](https://github.com/georgehadji/Jobber/commit/2b35fee01410f8089e7250a91f73b812c9e3af5b))
+
+## [1.31.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.30.1...jobber-v1.31.0) (2026-12-24)
+
+
+### Features
+
+* warn about layout problems in finished PDFs ([23da7c0](https://github.com/georgehadji/Jobber/commit/23da7c00a21365c6fa08aae35fa8284b821c506f))
+* warn about layout problems in finished PDFs ([90e17a5](https://github.com/georgehadji/Jobber/commit/90e17a53f84daa34570a461e5aaa9164ae5e69b8))
+
+
+### Bug Fixes
+
+* judge headings, footers and sideways text correctly in PDF layouts ([44d68f4](https://github.com/georgehadji/Jobber/commit/44d68f4190b4acf54dbd339c276a9c6a7ee5d5cf))
+
+## [1.30.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.30.0...jobber-v1.30.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* match robots.txt rules correctly and never hang on them ([c748930](https://github.com/georgehadji/Jobber/commit/c748930ad9532a00a1d14e719982642387893927))
+* match robots.txt rules correctly and never hang on them ([6dd1a33](https://github.com/georgehadji/Jobber/commit/6dd1a33f26616a3926d7457ad94fdb3eaeea882b))
+
+## [1.30.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.29.0...jobber-v1.30.0) (2026-12-24)
+
+
+### Features
+
+* check that a report answers every requirement of the posting ([52003b4](https://github.com/georgehadji/Jobber/commit/52003b48b3fb042d521312126f8253fb30054dec))
+* check that a report answers every requirement of the posting ([32ffbe1](https://github.com/georgehadji/Jobber/commit/32ffbe16954c844884414e07ad261a5c542dddf9))
+
+
+### Bug Fixes
+
+* close the ways a requirement could slip past the coverage check ([816ec64](https://github.com/georgehadji/Jobber/commit/816ec6485900b98ba2837bfabb10522fa0b7de6f))
+
+## [1.29.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.28.0...jobber-v1.29.0) (2026-12-24)
+
+
+### Features
+
+* public site and hosted API (gap, score, tailored CV, scan) ([3b83ac1](https://github.com/georgehadji/Jobber/commit/3b83ac1bc9ef218a5d20883c20e12aada42cfc20))
+* save the posting text when applying ([d5987d4](https://github.com/georgehadji/Jobber/commit/d5987d429617977f206eaeb4e06aaceb4c58d97b))
+* save the posting text when applying ([dae5fdf](https://github.com/georgehadji/Jobber/commit/dae5fdf34b6d9e03ae09b5908b150d4e96eef6fb))
+
+
+### Bug Fixes
+
+* refuse a private address before starting the browser ([f39f99e](https://github.com/georgehadji/Jobber/commit/f39f99e7bce3a7d271711ec0cc1ccd218ebba4cd))
+* **server:** correct limits, refunds, CV checks and shutdown paths ([fbce2d4](https://github.com/georgehadji/Jobber/commit/fbce2d4abfc1f8eacff07b3bd17618ec260a7264))
+* take the tracker folder, not its path, to find an application's files ([8aac5e1](https://github.com/georgehadji/Jobber/commit/8aac5e1317ed5b132a1763e96efe3e22d4ab25c9))
+
+## [1.28.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.27.0...jobber-v1.28.0) (2026-12-23)
+
+
+### Features
+
+* flag phrases a cover letter or email copied from the job posting ([56e711a](https://github.com/georgehadji/Jobber/commit/56e711ab1100a1a49021f5bf0ebced4f220c8a6a))
+* flag phrases a cover letter or email copied from the job posting ([075a5cf](https://github.com/georgehadji/Jobber/commit/075a5cf46396341250a0980e73a7a860a211d00a))
+
+
+### Bug Fixes
+
+* compare text with text, and the letter with its own posting ([618ce09](https://github.com/georgehadji/Jobber/commit/618ce09f680b31911ef8799b03edcb65bcef5b60))
+
+## [1.27.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.26.0...jobber-v1.27.0) (2026-12-23)
+
+
+### Features
+
+* track closing dates, warn a week ahead and expire closed roles ([a5c8e4c](https://github.com/georgehadji/Jobber/commit/a5c8e4cd051744c46f1905b7976ab892f80f5a39))
+* track closing dates, warn a week ahead and expire closed roles ([250859b](https://github.com/georgehadji/Jobber/commit/250859ba74b347bd546ced3835faa4b66b2d29e3))
+
+
+### Bug Fixes
+
+* **deadlines:** expire the right row, only when its page is closed ([e0671e2](https://github.com/georgehadji/Jobber/commit/e0671e2f70f63a2d7ae407803bb42b36111b4694))
+
+## [1.26.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.25.1...jobber-v1.26.0) (2026-12-23)
+
+
+### Features
+
+* **dashboard:** confirm-then-force for refused moves out of a terminal state ([f0b6578](https://github.com/georgehadji/Jobber/commit/f0b65780fcde961da940e51dd9aace80b6448553))
+* **dashboard:** generated Go state registry (Phase 4.2 stage 1) ([7ddb970](https://github.com/georgehadji/Jobber/commit/7ddb97009bcc9a539f1bcc0370deb098a4e30591))
+* **dashboard:** Offer and Hired tabs, registry-complete tabs, hired status label (Phase 4.2 stage 3d) ([a8aa788](https://github.com/georgehadji/Jobber/commit/a8aa788e4d88f9326acd44349e072206538cedbc))
+* **dashboard:** single overlay enum, honest status writes (Phase 4.2 stage 3a-c) ([d1ff058](https://github.com/georgehadji/Jobber/commit/d1ff0587c1f0af3410c39ccf621980b4b9c5f2a6))
+* **dashboard:** TUI status writes go through set-status.mjs (Phase 4.2 stage 2) ([c220039](https://github.com/georgehadji/Jobber/commit/c22003913b3a992f7a3fb0bf1b0f7f2549011688))
+* **machines:** declare application-status writers, register validator, drain rule-2 allowlist ([9ee9d58](https://github.com/georgehadji/Jobber/commit/9ee9d58974b55bccfe482a15f199b7e74cbfdcda))
+* **machines:** declare legitimacy-tier, interview-round, interview-round-outcome (proposed, pending D6) ([ed85ddb](https://github.com/georgehadji/Jobber/commit/ed85ddb9893e6a19e0348e91286c8a08d0182b9c))
+* **machines:** declare prose-only apply-gate, triage-verdict, red-flag-level ([de24a73](https://github.com/georgehadji/Jobber/commit/de24a73a9109390318a641e756af777e9a6e9a21))
+* **machines:** generated state-machine blocks in English mode docs ([9d41be0](https://github.com/georgehadji/Jobber/commit/9d41be033a44c36e65f22cb4d7511b7ede6b0753))
+* **machines:** translation freshness ignores generated blocks; tests ([54d6fc9](https://github.com/georgehadji/Jobber/commit/54d6fc9524c35a8bfecd4541914d0c2a8f2006fa))
+* **normalize-statuses:** route status rewrites through the transition gate (Phase 5.3) ([e564b62](https://github.com/georgehadji/Jobber/commit/e564b622ace0557751be8c8859f61eb656e9385e))
+* **providers:** add jobs.ac.uk (UK academic jobs) provider ([8ee73a6](https://github.com/georgehadji/Jobber/commit/8ee73a687cf430e0bf40a05d9f7bd6e2b4620ef9))
+* **providers:** add jobs.ac.uk (UK academic jobs) provider ([9a321fa](https://github.com/georgehadji/Jobber/commit/9a321fafd6be0f5cf09a174acc817a06f112c11a))
+* reply-watch status writes pass the shared transition gate in warn mode (phase 3.4) ([37bf07a](https://github.com/georgehadji/Jobber/commit/37bf07ae2bcba13b584d6b0666d19e8646d756fc))
+* **reply-watch:** enforce the transition gate by default (Phase 5.3) ([0673278](https://github.com/georgehadji/Jobber/commit/0673278521a254688df9a476e51881a6f6b3c9dd))
+* set-status decides transitions through state-machine check() via lib/status-gate.mjs (M1) ([70f7666](https://github.com/georgehadji/Jobber/commit/70f7666117039220e5b9805a0e5b2aa7f43bc420))
+* state-machine runtime (lib/state-machine.mjs) and machines.mjs CLI ([99c9fba](https://github.com/georgehadji/Jobber/commit/99c9fbaf5e5be943ec0a15d335ccb57434bef208))
+* **web:** derive every status list from states.yml via one registry (Phase 4.1) ([f8d678d](https://github.com/georgehadji/Jobber/commit/f8d678da0b7e5680fb06b2a7835302f981ec3e41))
+
+
+### Bug Fixes
+
+* **agent-inbox:** shared file lock + atomic write around add/resolve ([ef61165](https://github.com/georgehadji/Jobber/commit/ef6116541a90f2435866b781b72b66d867c8b3b8))
+* **batch-runner:** state lock adopts lib/file-lock stale rules (ownerless age, recover guard) ([47eaaa4](https://github.com/georgehadji/Jobber/commit/47eaaa403ce19202381e12592bfe0f4f8942ea76))
+* close the gaps the review found in the posting guard and scan retry ([dc32345](https://github.com/georgehadji/Jobber/commit/dc323456715d6cb055a43309317c3a8bc227754a))
+* **dashboard:** monitor means skip, matching the registry (D2) ([424bd1c](https://github.com/georgehadji/Jobber/commit/424bd1c1f6f8f4ced76261528ebe8dc39599b4d9))
+* **eval:** fold legitimacy fallback to unconfirmed (D13) ([e6d171e](https://github.com/georgehadji/Jobber/commit/e6d171ec5fad48cce4a149c89e4127a379067d34))
+* **lock:** never delete a fresh lock during stale recovery ([9e489df](https://github.com/georgehadji/Jobber/commit/9e489df8a6744f245e86475f5f5721b96d084fcb))
+* **lock:** re-judge the recover guard before removing it ([f123a07](https://github.com/georgehadji/Jobber/commit/f123a07f6c6fe3a650245a2bedebfcfc8f7c1d72))
+* **modes:** add the untrusted-posting rule to the 18 translated _shared.md ([673cf72](https://github.com/georgehadji/Jobber/commit/673cf720b312a981936e4491774919ea87a0dfdc))
+* **notion:** resolve statuses through the registry and warn on unknown ones (M30) ([8301edf](https://github.com/georgehadji/Jobber/commit/8301edfa42fb1bc380507da6f111321fe0efde51))
+* **notion:** serialise export upsert and update every duplicate row ([51200d9](https://github.com/georgehadji/Jobber/commit/51200d96de156f2cccb227a78aa8e81c1e3329af))
+* **pipeline:** mark failed evaluations [!] and parse localized section headers (D11) ([f431bb4](https://github.com/georgehadji/Jobber/commit/f431bb4a728ef0e7d74076428290535db6ef2230))
+* **plugins:** harden plugins.lock writes and lockGate (Phase 3.7) ([0629aa7](https://github.com/georgehadji/Jobber/commit/0629aa732509e5a7fcc11a12a36a5b7ba97891ce))
+* **plugins:** type updateLock mutate callback as boolean|void ([34eef59](https://github.com/georgehadji/Jobber/commit/34eef596e75e023f5f0699bebdd8c3a5e0861187))
+* **plugins:** warn when a bundled plugin is re-pinned without a version bump (D9) ([a4a66d5](https://github.com/georgehadji/Jobber/commit/a4a66d5cfedf35de0051e7e634a2bb43c93a577e))
+* scan drops real jobs, and posting text is not treated as untrusted ([31e7ea3](https://github.com/georgehadji/Jobber/commit/31e7ea391c2e6261b4139635d218954c236da3ff))
+* **scan:** stop dropping non-Latin roles and burying unreachable postings ([8cfda01](https://github.com/georgehadji/Jobber/commit/8cfda01c115aaa690b9027f7850cccdd7de75339))
+* **security:** cover the remaining paths from a posting to a model ([304e9d7](https://github.com/georgehadji/Jobber/commit/304e9d731818d2cc4b2891bf42357cfe08d5f1c4))
+* **security:** treat posting text as untrusted and strip hidden content ([552dcb6](https://github.com/georgehadji/Jobber/commit/552dcb6d27ae49bc63a4c193be23863f1db202f6))
+* **stats:** treat rate_limited as throttled-not-dead like scan (D12) ([4230864](https://github.com/georgehadji/Jobber/commit/42308648c2a09b883a827023f9fb34586d14b67f))
+* **update:** ship lib/status-gate.mjs (imported by set-status and reply-watch) ([7050de3](https://github.com/georgehadji/Jobber/commit/7050de3ed595fc867061666e01dfa7ea9552f49e))
+* **update:** truthful dismiss message and stale .update-lock recovery ([d6928a8](https://github.com/georgehadji/Jobber/commit/d6928a81273565bef23d70345e66ffdf9f122c60))
+* **web:** clear explore phase timers on reset/unmount/new run ([272bbe8](https://github.com/georgehadji/Jobber/commit/272bbe81e152750eea1620200977596545617e55))
+* **web:** job done only on explicit done event ([f21e39a](https://github.com/georgehadji/Jobber/commit/f21e39a17008889f7cefbab08b972dce136fe25c))
+* **web:** status writes report failure honestly ([61816f5](https://github.com/georgehadji/Jobber/commit/61816f5fabf9f63789d1f33c57c44af445e5c359))
+* **web:** terminal status offers no change options; correction only for live states ([59e2079](https://github.com/georgehadji/Jobber/commit/59e207954d2755c17579ceb99a3d5808fd23a2b2))
+
+
+### Performance Improvements
+
+* **notion:** list the Applications DB once per export, match in memory ([a4c992d](https://github.com/georgehadji/Jobber/commit/a4c992d5a305ff80dab9ae1c17dc874690c75f2b))
+
 ## [1.25.1](https://github.com/georgehadji/Jobber/compare/jobber-v1.25.0...jobber-v1.25.1) (2026-10-22)
 
 

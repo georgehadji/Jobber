@@ -56,7 +56,8 @@ latex:
 
 7. Run: `node patch-latex-content.mjs <source.tex> /tmp/cv-patches-{company}.json output/cv-{candidate}-{company}-{YYYY-MM-DD}.tex`
 8. Run: `node generate-latex.mjs output/cv-{candidate}-{company}-{YYYY-MM-DD}.tex output/cv-{candidate}-{company}-{YYYY-MM-DD}.pdf --compile-only`
-9. Report: family, slot count, patched count, `.tex` path, `.pdf` path (or compile error)
+9. If `layout` in the output lists problems, tell the user. The template is theirs: shorten patched text to fix a problem, but do not change the layout itself.
+10. Report: family, slot count, patched count, `.tex` path, `.pdf` path (or compile error)
 
 **Requires:** `tectonic` or `pdflatex` on PATH (same as `latex` mode).
 

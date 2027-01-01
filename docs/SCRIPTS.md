@@ -26,6 +26,7 @@ All scripts live in the project root as `.mjs` modules. Most are exposed via
 | `npm run rollback` | `update-system.mjs rollback` | Rollback last update |
 | `npm run liveness` | `check-liveness.mjs` | Test if job URLs are still active |
 | `npm run extract` | `browser-extract.mjs` | Headless read-only page extractor (opt-in `scan.extractor: cli`) — compact JSON for scan/JD |
+| — | `posting-guard.mjs` | Clean a saved job posting and quote lines addressed to an AI agent (`node posting-guard.mjs <file>`) |
 | `npm run scan` | `scan.mjs` | Zero-token portal scanner |
 | `npm run scan:full` | `scan-ats-full.mjs` | Reverse ATS discovery scanner |
 | `npm run validate:portals` | `validate-portals.mjs` | Validate portals.yml shape before scanning |
@@ -41,6 +42,10 @@ All scripts live in the project root as `.mjs` modules. Most are exposed via
 | `npm run cover-letter` | `generate-cover-letter.mjs` | Render a cover-letter JSON payload to PDF |
 | `npm run verify:portals` | `verify-portals.mjs` | Probe ATS endpoints to confirm portals.yml slugs resolve (network) |
 | `npm run reposts` | `detect-reposts.mjs` | Flag re-listed (ghost) postings from scan history |
+| `npm run deadlines` | `deadlines.mjs` | List roles that close soon or have already closed |
+| `npm run copied-phrases` | `copied-phrases.mjs` | List phrases a draft copied from the job posting |
+| `npm run save-posting` | `save-posting.mjs` | Save the text of a posting with your application |
+| `npm run requirement-coverage` | `requirement-coverage.mjs` | List posting requirements that a report left out |
 | `npm run gemini:eval` | `gemini-eval.mjs` | Evaluate a JD with Google Gemini (free-tier alternative) |
 | `npm run ollama:eval` | `ollama-eval.mjs` | Evaluate a JD with a local Ollama model |
 | `npm run openai:eval` | `openai-eval.mjs` | Evaluate a JD via any OpenAI-compatible endpoint |
@@ -139,7 +144,7 @@ node validate-portals.mjs --self-test
 
 ## pdf
 
-Renders an HTML file to a print-quality, ATS-parseable PDF via headless Chromium. Resolves font paths from `fonts/`, normalizes Unicode for ATS compatibility (em-dashes, smart quotes, zero-width characters), and reports page count and file size.
+Renders an HTML file to a print-quality, ATS-parseable PDF via headless Chromium. Resolves font paths from `fonts/`, normalizes Unicode for ATS compatibility (em-dashes, smart quotes, zero-width characters), and reports page count and file size. It also checks the finished pages and prints a `PDF layout:` warning for a nearly empty last page, a large gap, or a heading cut off from its text.
 
 ```bash
 npm run pdf -- input.html output.pdf
@@ -758,6 +763,76 @@ within a 90-day window — a strong ghost-job / re-listing signal.
 npm run reposts                 # JSON
 node detect-reposts.mjs --summary
 ```
+
+---
+
+## copied-phrases
+
+Lists every run of 5 or more words that a draft (cover letter, email) shares with
+the job posting. A phrase that also stands in `cv.md` or `article-digest.md` is the
+candidate's own and is not listed. No network. It exits 0 also when it finds
+something, and 1 when it could not compare the two files. HTML and Markdown links
+are read as their text. Word, PDF and UTF-16 files are refused: save the text first.
+
+```bash
+node copied-phrases.mjs letter.md jds/acme.md --summary
+node copied-phrases.mjs letter.md jds/acme.md --own CVs/other/cv.md   # another candidate
+```
+
+---
+
+## requirement-coverage
+
+Lists each requirement stated in a job posting that no row or bullet in Block B of
+its report names, with the closest entry. It compares words, not meaning, so read
+what it lists. It finds requirements under English headings such as "Requirements",
+"Your profile" or "Nice to have"; duties are not checked, and lists under a heading
+it does not know are named as not compared. No network. It exits 0
+also when it finds something, and 1 when it could not check: no requirement list in
+the posting, or no Block B in the report.
+
+```bash
+node requirement-coverage.mjs reports/042-acme-2026-01-15.md jds/acme.md --summary
+```
+
+---
+
+## save-posting
+
+Saves the text of a job posting next to the application, in
+`data/outcomes/{num}_{company}_{role}/posting.md`, because postings often disappear
+before the interview. The address comes from the row's report, or else from its notes.
+
+```bash
+node save-posting.mjs 42                    # load the page and save its text
+node save-posting.mjs 42 --text jds/acme.md # text you already have; no network
+node save-posting.mjs 42 --replace          # overwrite the copy saved earlier
+```
+
+It exits 1 and saves nothing when the posting is closed or the page is a login or a
+bot check; save the text by hand and pass it with `--text`. A copy that is already
+there is kept unless you pass `--replace`. `outcome.mjs` keeps the saved copy and
+then does not load the page again.
+
+---
+
+## deadlines
+
+Lists roles that close within 7 days and roles that have already closed. Reads
+the `closes:` segment of pending rows in `data/pipeline.md`, and `closing_date`
+in the report of every tracker row that is still `Evaluated` (or else the
+`closes:` of the inbox row with the same URL). No network without `--expire`.
+
+```bash
+npm run deadlines                       # JSON
+node deadlines.mjs --summary --days 14
+node deadlines.mjs --expire             # move closed inbox rows to Processed
+```
+
+A role counts as closed one full day after its date, because midnight here can
+still be the closing day elsewhere. Employers also extend deadlines, so `--expire`
+loads each closed posting first and keeps the row when the page is still open or
+could not be checked. It never changes the tracker.
 
 ---
 

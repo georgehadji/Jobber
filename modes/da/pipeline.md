@@ -1,12 +1,12 @@
 # Mode: pipeline -- URL-indbakke (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Behandler URL'er til opslag, der er samlet i `data/pipeline.md`. Kandidaten tilføjer URL'er, når han vil, og kører derefter `/jobber pipeline` for at behandle dem alle på én gang.
 
 ## Workflow
 
-1. **Læs** `data/pipeline.md` -> find `- [ ]`-elementer i sektionen "Afventer" / "Pending" / "Pendientes"
+1. **Læs** `data/pipeline.md` -> find `- [ ]`-elementer i sektionen "Afventer" / "Pending" / "Pendientes". Kør først `node deadlines.mjs --expire --summary`: den flytter rækker, hvis `closes:`-dato er passeret, til "Behandlede" og viser stillinger, der lukker inden for 7 dage. Behandl dem først, og kopiér datoen til `closing_date` i rapporten.
 2. **For hver afventende URL**:
    a. Reservér det næste fortløbende `REPORT_NUM` atomisk ved at køre `node reserve-report-num.mjs` (og frigiv sentinel'en ved at køre `node reserve-report-num.mjs --release <num>`, når rapporten er skrevet)
    b. **Udtræk opslaget** med Playwright (`browser_navigate` + `browser_snapshot`) -> WebFetch -> WebSearch
@@ -38,7 +38,7 @@ Behandler URL'er til opslag, der er samlet i `data/pipeline.md`. Kandidaten tilf
 ## Intelligent detektion af opslaget fra URL'en
 
 1. **Playwright (foretrukket):** `browser_navigate` + `browser_snapshot`. Fungerer med alle SPAs.
-   - **Tilvalg — CLI-udtrækker (`scan.extractor: cli` i `config/profile.yml`):** kør `node browser-extract.mjs <url>` (`--mode jd`) i stedet — kompakt `{ "url", "title", "text" }`, færre tokens (afhænger af jobportalen). **Fald stille tilbage** til `browser_navigate` + `browser_snapshot` ved fejl eller hvis den mangler.
+   - **Tilvalg — CLI-udtrækker (`scan.extractor: cli` i `config/profile.yml`):** kør `node browser-extract.mjs <url>` (`--mode jd`) i stedet — kompakt `{ "url", "title", "text", "warnings"? }`, færre tokens (afhænger af jobportalen). **Fald stille tilbage** til `browser_navigate` + `browser_snapshot` ved fejl eller hvis den mangler. Vis eventuelle `warnings` til brugeren.
 2. **WebFetch (fallback):** Til statiske sider, eller når Playwright ikke er tilgængelig.
 3. **WebSearch (sidste udvej):** Søg på sekundære portaler, der indekserer opslaget.
 

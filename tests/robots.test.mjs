@@ -126,6 +126,53 @@ try {
   fail(`robots.mjs pure-function tests crashed: ${e.message}`);
 }
 
+// ── Matching — one rule against one path ───────────────────────────────────
+
+/** @param {string} label @param {string} rules @param {string} path @param {boolean} want */
+function rule(label, rules, path, want) {
+  const got = isAllowed(parseRobots(`User-agent: *\n${rules}`), 'jobber', path);
+  if (got === want) pass(`${label} (${path} is ${want ? 'allowed' : 'blocked'})`);
+  else fail(`${label}: ${path} should be ${want ? 'allowed' : 'blocked'}`);
+}
+
+for (const pattern of ['/foo%20bar', '/foo bar']) rule(`"Disallow: ${pattern}" also blocks the encoded path`, `Disallow: ${pattern}`, '/foo%20bar', false);
+rule('...but not another path', 'Disallow: /foo%20bar', '/foo%20baz', true);
+rule('letters outside ASCII match their encoded form', 'Disallow: /työ', '/ty%c3%b6/1', false);
+rule('an encoded ordinary letter is that letter', 'Disallow: /%6aobs', '/jobs', false);
+rule('an encoded slash is not a path separator', 'Disallow: /a%2Fb', '/a/b', true);
+rule('...and still blocks itself in lower case', 'Disallow: /a%2Fb', '/a%2fb', false);
+rule('a broken escape matches literally', 'Disallow: /100%', '/100%/x', false);
+rule('"$" inside a pattern is a plain character', 'Disallow: /a$b', '/a$b', false);
+rule('an encoded "$" at the end is not an anchor', 'Disallow: /a%24', '/a$/more', false);
+rule('an encoded "*" is not a wildcard', 'Disallow: /a%2Ab', '/axb', true);
+rule('"$" with no wildcard needs the whole path', 'Disallow: /a$', '/a', false);
+rule('...and nothing longer', 'Disallow: /a$', '/ab', true);
+rule('the end of the path cannot be used twice', 'Disallow: /ab*b$', '/ab', true);
+rule('several wildcards match in order', 'Disallow: /*/jobs/*/apply', '/en/jobs/12/apply?x=1', false);
+rule('...and only in order', 'Disallow: /*/jobs/*/apply', '/en/apply/12/jobs/', true);
+rule('a Disallow with undecodable bytes blocks its readable start', 'Disallow: /caf\uFFFD', '/caf%E9/menu', false);
+rule('an Allow with undecodable bytes grants nothing', 'Disallow: /\nAllow: /caf\uFFFD', '/caf%E9/menu', false);
+
+{
+  // Backtracking grows with every "*"; this takes seconds as a regular expression.
+  const started = performance.now();
+  isAllowed(parseRobots(`User-agent: *\nDisallow: /${'*a'.repeat(6)}*b$`), 'jobber', `/${'a'.repeat(160)}`);
+  const ms = performance.now() - started;
+  if (ms < 500) pass('a hostile wildcard pattern is matched quickly');
+  else fail(`a hostile wildcard pattern took ${Math.round(ms)} ms`);
+}
+
+{
+  const groups = parseRobots('User-agent: *\nDisallow:\n\nUser-agent: Jobber/1.3\nDisallow: /jobs\n');
+  if (!isAllowed(groups, 'jobber', '/jobs') && isAllowed(groups, 'other', '/jobs')) pass('a version after the agent name does not hide its rules');
+  else fail('"User-agent: Jobber/1.3" was not applied to jobber only');
+}
+
+if (looksLikeRobots('# See https://example.invalid/robotstxt.html\n#\n# User-agent: *\n# Disallow: /\n')) pass('a robots.txt of comments only is a valid allow-all');
+else fail('a robots.txt of comments only was called unreadable');
+if (!looksLikeRobots('<!doctype html>\n<script>\nconst c = {\n  host: "example.invalid",\n};\n</script>')) pass('an HTML page with a "host:" line in a script is not a robots.txt');
+else fail('an HTML page passed as a robots.txt because of a "host:" line');
+
 // ── gate() — the async shell, fully offline via injected fetchText ─────────
 
 async function run() {
@@ -273,4 +320,65 @@ async function run() {
   }
 }
 
+const LIMIT = 512 * 1024;
+const FILLER_LINE = '# filler\n';
+
+/** Run `fn` with a fake global fetch and with long timers cut short, so the built-in transport runs offline. */
+async function withFetch(fetchStub, fn) {
+  const real = { fetch: globalThis.fetch, setTimeout: globalThis.setTimeout };
+  globalThis.fetch = fetchStub;
+  globalThis.setTimeout = /** @type {any} */ ((/** @type {any} */ cb, /** @type {number} */ ms) => real.setTimeout(cb, Math.min(ms, 50)));
+  _clearCacheForTests();
+  try {
+    return await Promise.race([fn(), new Promise((done) => real.setTimeout(() => done('hung'), 1500))]);
+  } finally {
+    Object.assign(globalThis, real);
+  }
+}
+
+async function runTransport() {
+  // 18. The cut at the size limit must not leave half a rule: "Allow: /press" would become "Allow: /pr".
+  const head = 'User-agent: *\nDisallow: /p\n';
+  const cutAt = (/** @type {number} */ size) => {
+    const pad = size - head.length - 'Allow: /pr'.length;
+    return `${head}#${'x'.repeat(pad - 2)}\nAllow: /press\n`;
+  };
+  _clearCacheForTests();
+  const injected = await gate('https://example.invalid/private', { fetchText: async () => cutAt(LIMIT) });
+  if (injected.reason.startsWith('DISALLOWED')) pass('gate(): a rule cut in half by the size limit is dropped');
+  else fail(`gate(): half a rule was applied: ${JSON.stringify(injected)}`);
+
+  // 18b. The same in the built-in transport, which counts bytes and stops after the chunk that passes the limit.
+  const text = cutAt(LIMIT + 1);
+  const streamed = await withFetch(async () => new Response(new ReadableStream({
+    start(c) {
+      const bytes = new TextEncoder().encode(text.replace(/x{8}/, 'öööö')); // fewer characters than bytes
+      c.enqueue(bytes.slice(0, LIMIT + 1));
+      c.enqueue(bytes.slice(LIMIT + 1));
+      c.close();
+    },
+  })), () => gate('https://example.invalid/private'));
+  if (streamed.reason?.startsWith('DISALLOWED')) pass('gate(): ...also when the built-in transport cuts it');
+  else fail(`gate(): the built-in transport left half a rule: ${JSON.stringify(streamed)}`);
+
+  // 19. A server that sends headers and then nothing must not hang the caller.
+  const stalled = await withFetch(async (/** @type {any} */ _url, /** @type {any} */ { signal }) => new Response(new ReadableStream({
+    start(c) { signal.addEventListener('abort', () => c.error(signal.reason)); },
+  })), () => gate('https://example.invalid/jobs'));
+  if (stalled !== 'hung' && !stalled.allowed && /UNCONFIRMED/.test(stalled.reason)) pass('gate(): a stalled body times out and is UNCONFIRMED');
+  else fail(`gate(): a stalled body gave ${JSON.stringify(stalled)}`);
+
+  // 19b. Control: the same transport reads a normal answer.
+  const normal = await withFetch(async () => new Response(`${FILLER_LINE}User-agent: *\nDisallow: /private\n`), () => gate('https://example.invalid/jobs'));
+  if (normal.allowed) pass('gate(): the built-in transport reads a normal robots.txt');
+  else fail(`gate(): a normal robots.txt gave ${JSON.stringify(normal)}`);
+
+  // 20. The reason names the failure.
+  _clearCacheForTests();
+  const down = await gate('https://example.invalid/jobs', { fetchText: async () => { throw statusErr(503); } });
+  if (/503/.test(down.reason)) pass('gate(): the reason says which error came back');
+  else fail(`gate(): the reason hides the error: ${down.reason}`);
+}
+
 await run().catch(e => fail(`robots.test.mjs top-level crash: ${e.message}`));
+await runTransport().catch(e => fail(`robots.test.mjs transport crash: ${e.message}`));

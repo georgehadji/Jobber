@@ -1,12 +1,12 @@
 # 模式: pipeline — 待處理 URL 收件匣（第二大腦）
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 用於批次處理記錄在 `data/pipeline.md` 中的職缺 URL。求職者可以隨時把看到的職缺連結丟進待處理清單，之後執行 `/jobber pipeline` 一次自動評估所有機會。
 
 ## 即時工作流程
 
-1. **讀取資料**：分析 `data/pipeline.md`，找出 "Pending" 區塊下所有標記為 `- [ ]` 的待處理項目。
+1. **讀取資料**：分析 `data/pipeline.md`，找出 "Pending" 區塊下所有標記為 `- [ ]` 的待處理項目。先執行 `node deadlines.mjs --expire --summary`：它會把 `closes:` 日期已過的項目移到 "Processed"，並列出 7 天內截止的職缺。請優先處理這些職缺，並將日期填入報告的 `closing_date`。
 2. **逐一處理**：對每一個未處理的 URL：
    a. **計算新報告編號**：掃描 `reports/` 目錄，找出目前最大的三位數字前綴並加 1，作為 `REPORT_NUM`。
    b. **擷取職缺描述 (JD)**：首選 Playwright（透過 `browser_navigate` + `browser_snapshot`）渲染網頁擷取；次選 `WebFetch` 抓取靜態文字；最後以 `WebSearch` 搜尋同名職缺的快照。
@@ -47,7 +47,7 @@
 ## 智慧解析 URL 職缺描述
 
 1. **Playwright（首選）**：`browser_navigate` + `browser_snapshot`。能穩定處理所有單頁式應用 (SPA)。
-   - **可選 — CLI 擷取器（`config/profile.yml` 中的 `scan.extractor: cli`）：** 改為執行 `node browser-extract.mjs <url>`（`--mode jd`）——精簡的 `{ "url", "title", "text" }`，更少 token（視職缺網站而定）。發生錯誤或缺少時**靜默**回退至 `browser_navigate` + `browser_snapshot`。
+   - **可選 — CLI 擷取器（`config/profile.yml` 中的 `scan.extractor: cli`）：** 改為執行 `node browser-extract.mjs <url>`（`--mode jd`）——精簡的 `{ "url", "title", "text", "warnings"? }`，更少 token（視職缺網站而定）。發生錯誤或缺少時**靜默**回退至 `browser_navigate` + `browser_snapshot`。如有 `warnings`，請顯示給使用者。
 2. **WebFetch（次選）**：適用於靜態頁面，或在 Playwright 環境不可用時作為後備。
 3. **WebSearch（最終手段）**：在第三方求職聚合平台上找同名職缺的快照。
 

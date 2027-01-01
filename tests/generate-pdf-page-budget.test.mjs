@@ -32,6 +32,7 @@ copyFileSync(join(ROOT, 'theme-style.mjs'), join(sandbox, 'theme-style.mjs'));
 copyFileSync(join(ROOT, 'verify-cv-facts.mjs'), join(sandbox, 'verify-cv-facts.mjs'));
 mkdirSync(join(sandbox, 'lib'), { recursive: true });
 copyFileSync(join(ROOT, 'lib', 'pdf-text.mjs'), join(sandbox, 'lib', 'pdf-text.mjs'));
+copyFileSync(join(ROOT, 'lib', 'pdf-layout.mjs'), join(sandbox, 'lib', 'pdf-layout.mjs'));
 mkdirSync(playwrightStub, { recursive: true });
 writeFileSync(join(playwrightStub, 'package.json'), JSON.stringify({
   name: 'playwright',

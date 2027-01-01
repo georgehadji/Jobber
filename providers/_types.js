@@ -30,6 +30,12 @@
  *                               usable date. scan.mjs ignores it; consumers
  *                               like scan-ats-full.mjs use it for recency
  *                               filtering.
+ * @property {string} [closesAt] Day the EMPLOYER stops taking applications. A
+ *                               provider may pass the source's ISO timestamp;
+ *                               _finalize.mjs cuts it to 'YYYY-MM-DD' and drops
+ *                               anything else. Never map a board's own listing
+ *                               expiry here (justjoin `expiredAt`, himalayas and
+ *                               jobicy `expiryDate`): those renew by themselves.
  * @property {{min: (number|null), max: (number|null), currency: string}} [salary]
  *                               ANNUALIZED figures only — never a raw hourly,
  *                               monthly, or weekly rate. A provider whose source

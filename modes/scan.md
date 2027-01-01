@@ -117,7 +117,7 @@ During the agent's scan, keep the **`local_parser_ok`** set in memory. This set 
 
 **Every company MUST have a `careers_url` in portals.yml.** If it does not, search for it once, save it, and use it in future scans.
 
-> **Opt-in — CLI extractor (`scan.extractor: cli`).** When `config/profile.yml` sets `scan.extractor: cli`, run `node browser-extract.mjs <careers_url> --mode listing` for each company instead of `browser_navigate` + `browser_snapshot`. It renders the page headlessly and returns compact JSON — `{ "url": ..., "jobs": [{ "title", "url" }] }` — so the listing enters context at a fraction of a full snapshot's tokens (~2–3× smaller here). Read the `jobs` array directly; then apply `title_filter` as usual. **Fall back silently** to `browser_navigate` + `browser_snapshot` if the command errors (it prints `{ "error", "code" }` and exits non-zero) or isn't present — never let the flag break a scan. Default (`scan.extractor` absent or `mcp`): the `browser_navigate` + `browser_snapshot` flow above.
+> **Opt-in — CLI extractor (`scan.extractor: cli`).** When `config/profile.yml` sets `scan.extractor: cli`, run `node browser-extract.mjs <careers_url> --mode listing` for each company instead of `browser_navigate` + `browser_snapshot`. It renders the page headlessly and returns compact JSON — `{ "url": ..., "jobs": [{ "title", "url" }], "warnings"? }` — so the listing enters context at a fraction of a full snapshot's tokens (~2–3× smaller here). Read the `jobs` array directly and show any `warnings` to the user; then apply `title_filter` as usual. **Fall back silently** to `browser_navigate` + `browser_snapshot` if the command errors (it prints `{ "error", "code" }` and exits non-zero) or isn't present — never let the flag break a scan. Default (`scan.extractor` absent or `mcp`): the `browser_navigate` + `browser_snapshot` flow above.
 
 ### Level 2 — ATS APIs / Feeds (COMPLEMENTARY)
 
@@ -227,7 +227,7 @@ Levels are additive — they are executed in order, and results are merged and d
    - Offers from providers that expose no date always pass (do not penalize missing data).
 
 7. **Deduplicate** against 3 sources:
-   - `scan-history.tsv` → exact URL already seen
+   - `scan-history.tsv` → exact URL already seen. Rows with status `unreachable` do not count as seen until the URL has 3 of them in a row (no row with another status between them), the first and last at least 2 days apart
    - `applications.md` → normalized company + role already evaluated
    - `pipeline.md` → exact URL already in pending or processed list
 
@@ -244,24 +244,28 @@ Levels are additive — they are executed in order, and results are merged and d
    For each new Level 3 URL (sequential — NEVER parallel Playwright):
    a. `browser_navigate` to the URL.
    b. `browser_snapshot` to read the content.
-   c. Classify:
+   c. Classify, in this order:
+      - **Unreachable** (you did not get to see the posting; a page that loads without an error can still be one of these): a bot check or CAPTCHA ("checking your browser", "verify you are human"), "access denied", a rate-limit or server error page, a login wall, or a blank page.
       - **Active**: visible job title + role description + visible Apply/Submit/Apply Now control inside the main content area. Do not count generic header/navbar/footer text.
       - **Expired** (any of these signals):
         - Final URL contains `?error=true` (Greenhouse redirects here when an offer is closed).
         - Page contains: "job no longer available" / "no longer open" / "position has been filled" / "this job has expired" / "page not found".
         - Only navbar and footer are visible, with no JD content (content < ~300 characters).
-   d. If expired: record in `scan-history.tsv` with status `skipped_expired` and discard.
-   e. If active: continue to step 8.
+   d. If unreachable: append a row to `scan-history.tsv` with status `unreachable` and go on to the next URL.
+   e. If expired: record in `scan-history.tsv` with status `skipped_expired` and discard.
+   f. If active: continue to step 8.
 
-   **Do not interrupt the entire scan if a single URL fails.** If `browser_navigate` errors (timeout, 403, etc.), mark as `skipped_expired` and continue with the next one.
+   **Do not interrupt the entire scan if a single URL fails.** If `browser_navigate` errors (timeout, 403, etc.), that URL is unreachable too: do step d. **A failed fetch is not evidence that a posting closed:** never record it as `skipped_expired`, which hides the URL permanently. An `unreachable` URL is tried again on later scans. When it reaches its third failure in a row at least 2 days after the first of them, stop retrying and list it in the scan summary under "Check manually".
 
 8. **For each new verified offer that passes filters**:
    a. Add to the `pipeline.md` "Pending" section: `- [ ] {url} | {company} | {title}`
    b. Record in `scan-history.tsv`: `{url}\t{date}\t{query_name}\t{title}\t{company}\tadded`
+   c. If the page or snippet states a last day to apply, append `| closes: YYYY-MM-DD` to the `pipeline.md` row. Never estimate one.
 
 9. **Offers filtered by title**: record in `scan-history.tsv` with status `skipped_title`.
 10. **Duplicate offers**: record with status `skipped_dup`.
-11. **Expired offers (Level 3)**: record with status `skipped_expired`.
+11. **Expired offers (Level 3)**: record with status `skipped_expired`. Only on one of the Expired signals in step 7.5.
+12. **Offers that could not be opened (Level 3)**: record with status `unreachable`.
 
 ## Extraction of Title and Company from WebSearch Results
 
@@ -291,7 +295,7 @@ If a non-publicly accessible URL is found:
 | 3 | `portal` | `Ashby — AI PM` | Query name from `portals.yml` |
 | 4 | `title` | `PM AI` | Job title as returned by the ATS |
 | 5 | `company` | `Acme` | Company name |
-| 6 | `status` | `added` | `added`, `skipped_dup`, `skipped_title`, `skipped_expired` |
+| 6 | `status` | `added` | `added`, `skipped_dup`, `skipped_title`, `skipped_expired`, `unreachable` |
 | 7 | `location` | `Remote — Europe` | Location string (may be empty); persisted for later auditing |
 | 8 | `jd_fingerprint` | `a3f1c8d2e4b70592` | 64-bit SimHash of the JD text (16 hex chars); empty when no usable body was available |
 | 9 | `postedAt` | `2026-02-08` | ISO date the role was originally posted (as reported by the ATS); empty when not available |
@@ -300,6 +304,13 @@ If a non-publicly accessible URL is found:
 url	first_seen	portal	title	company	status	location	jd_fingerprint	postedAt
 https://...	2026-02-10	Ashby — AI PM	PM AI	Acme	added	Remote	a3f1c8d2e4b70592	2026-02-08
 ```
+
+### Closing dates
+
+Greenhouse, Pinpoint, Recruitee, jobs.ac.uk, Arbetsförmedlingen and Interamt can
+state the last day to apply. The scanner writes it to the `pipeline.md` row as
+`closes: YYYY-MM-DD` and skips a job that has already closed. After a scan, run
+`node deadlines.mjs --summary` and show the user what closes within 7 days.
 
 ### Filtering by posted date
 
@@ -340,6 +351,8 @@ Offers found: N total
 Filtered by title: N relevant
 Duplicates: N (already evaluated or in pipeline)
 Expired discarded: N (dead links, Level 3)
+Could not open: N (will be retried)
+Check manually: N (failed 3 times, no longer retried: list the URLs)
 New added to pipeline.md: N
 
   + {company} | {title} | {query_name}

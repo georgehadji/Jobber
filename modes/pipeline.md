@@ -6,6 +6,8 @@ Process job URLs stored in `data/pipeline.md`. The user adds URLs at any time an
 
 **Run this before processing any URLs.** Entries added by the scanner in headless/batch mode carry `**Verification:** unconfirmed (batch mode)` because Playwright was unavailable at scan time — they were never checked for liveness. Without a sweep, dead postings reach evaluation one tab at a time, burning time and tokens on phantom roles (a single inbox of 8 stale URLs produces 8 wasted evaluations).
 
+**Closing dates first.** Run `node deadlines.mjs --expire --summary` (no tokens). It moves pending rows whose `closes:` date has passed to "Processed", after checking that the page is no longer open, and lists roles that close within 7 days. Show that list to the user, and process those inbox rows before the others. When it kept a row because the page is still open, the employer probably extended the deadline: read the new date on the page and correct the row's `closes:`.
+
 Sweep all pending URLs in one batch with the zero-token liveness checker before the per-URL loop:
 
 1. Collect every `- [ ]` URL from the "Pending" section into a temp file (one URL per line).
@@ -35,7 +37,7 @@ Read `spend_tier` from `config/profile.yml` (see `modes/_shared.md` -- Spend Tie
    c. **Pre-screen gate**: apply the gate above (using the extracted JD). If the JD is an obvious mismatch, log the discard to `data/discard.log` (per the **Discard log** rule above — three fields, no job ID in interactive mode), mark it `- [x] #-- | {url} | skipped (pre-screen mismatch: {reason})` in "Processed", and continue to the next URL. No `REPORT_NUM` is claimed for discarded postings.
    d. Claim the next sequential `REPORT_NUM` atomically by running `node reserve-report-num.mjs` (and release the sentinel using `node reserve-report-num.mjs --release <num>` after the report is written)
    e. **Execute full auto-pipeline**: Evaluation A-F → Report .md → PDF (if score >= `auto_pdf_score_threshold`) → Tracker. Read `modes/_custom.md` → Pipeline Rules, if it exists, and apply its override here. Default (if absent or silent): standard pipeline execution.
-   f. **Move from "Pending" to "Processed"**: `- [x] #NNN | URL | Company | Role | Score/5 | PDF ✅/❌`
+   f. **Move from "Pending" to "Processed"**: `- [x] #NNN | URL | Company | Role | Score/5 | PDF ✅/❌`, plus the row's `| closes: YYYY-MM-DD` when it has one
 
    **About the PDF gate (configurable):** Read `config/profile.yml` → `auto_pdf_score_threshold`. If the key does not exist, default to `3.0` (this mode's original gate). If the evaluation score is less than the threshold, skip PDF generation: write the report normally, show in the header `**PDF:** not generated — run /jobber pdf {company-slug} to create on demand`, and mark PDF ❌ in the tracker. If the score is ≥ threshold, generate the PDF as usual.
 
@@ -77,13 +79,17 @@ read as having empty values for the missing trailing columns.
 
 Beyond the positional cells, rows may carry optional **labeled** segments —
 `| {label}: {value}` — that ride on any row shape (bare URL, 3-, 4-, or 5-column),
-because the `{label}:` prefix identifies them regardless of column position. Three
+because the `{label}:` prefix identifies them regardless of column position. These
 are defined:
 
 - `| posted: {YYYY-MM-DD}` — the posting date, when the provider's API exposed one
   (`offer.postedAt`). The scanner writes it so freshness is visible at triage time
   without re-fetching the ATS. Rows from providers with no posting date simply omit
   the segment.
+- `| closes: {YYYY-MM-DD}` — the last day to apply, when the employer published one
+  (`offer.closesAt`). Copy it to `closing_date` in the report's Machine Summary, so
+  `deadlines.mjs` keeps tracking the role after the row leaves the inbox. Add the
+  segment by hand when you know the date of a row that lacks it.
 - `| trust: {score}` — optionally `| trust: {score} {flag,flag}` — the scanner's
   legitimacy signal, written **only when a posting is flagged** (`offer.trustScore
   < 100`): the 0–100 trust score, followed (when the validator recorded any
@@ -117,13 +123,13 @@ are defined:
   (`- [ ] {url} | {company} | {title} | note: curated shortlist` is valid). The
   deterministic scanner never sets it.
 
-When more than one is present the order is `posted:` → `trust:` → `history:` → `employer-board:` → `note:`. Treat
+When more than one is present the order is `posted:` → `closes:` → `trust:` → `history:` → `employer-board:` → `note:`. Treat
 them as hints when triaging; none changes how you process the URL.
 
 ## Intelligent JD detection from URL
 
 1. **Playwright (preferred):** `browser_navigate` + `browser_snapshot`. Works with all SPAs.
-   - **Opt-in — CLI extractor (`scan.extractor: cli` in `config/profile.yml`):** run `node browser-extract.mjs <url>` (default `--mode jd`) instead; it returns compact `{ "url", "title", "text" }` — the JD main text at ~4–5× fewer tokens than a full snapshot. Use its `text` as the JD. **Fall back silently** to `browser_navigate` + `browser_snapshot` if it errors or is missing.
+   - **Opt-in — CLI extractor (`scan.extractor: cli` in `config/profile.yml`):** run `node browser-extract.mjs <url>` (default `--mode jd`) instead; it returns compact `{ "url", "title", "text", "warnings"? }` — the JD main text at ~4–5× fewer tokens than a full snapshot. Use its `text` as the JD and show any `warnings` to the user. **Fall back silently** to `browser_navigate` + `browser_snapshot` if it errors or is missing.
 2. **WebFetch (fallback):** For static pages or when Playwright is unavailable.
 3. **WebSearch (last resort):** Search in secondary portals that index the JD.
 

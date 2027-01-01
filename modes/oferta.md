@@ -6,7 +6,7 @@ When the candidate pastes a job (text or URL), ALWAYS deliver the 7 blocks (A-F 
 
 When the candidate pastes a **URL** (not JD text), confirm the posting is still live before doing any evaluation. A dead link must never reach Block A — a 404/expired page wastes a full A-G evaluation, report, and PDF on phantom content.
 
-1. Get the page content: if you arrived here from `auto-pipeline` (its Step 0.5 already navigated and cleared the link), reuse that snapshot — do not navigate again. On a direct URL entry, navigate with Playwright (`browser_navigate` + `browser_snapshot`) and read the title, URL, and visible content. **Opt-in:** if `scan.extractor: cli` is set in `config/profile.yml`, run `node browser-extract.mjs <url>` (default `--mode jd`) instead and use its compact `{ "url", "title", "text" }` (the distilled JD main text rather than the full page a11y tree — fewer tokens for the model, board-dependent), **falling back silently** to `browser_navigate` + `browser_snapshot` if it errors or is missing.
+1. Get the page content: if you arrived here from `auto-pipeline` (its Step 0.5 already navigated and cleared the link), reuse that snapshot — do not navigate again. On a direct URL entry, navigate with Playwright (`browser_navigate` + `browser_snapshot`) and read the title, URL, and visible content. **Opt-in:** if `scan.extractor: cli` is set in `config/profile.yml`, run `node browser-extract.mjs <url>` (default `--mode jd`) instead and use its compact `{ "url", "title", "text", "warnings"? }` (the distilled JD main text rather than the full page a11y tree — fewer tokens for the model, board-dependent; show any `warnings` to the user), **falling back silently** to `browser_navigate` + `browser_snapshot` if it errors or is missing.
 2. Classify the posting:
    - **active posting evidence:** title/role + a real job description or an application/apply path
    - **closed posting evidence:** expired/closed/"no longer accepting applications", missing JD with only nav/footer, hard redirect to a generic careers/search page, or 404/410
@@ -115,6 +115,8 @@ The flag is additive only; ✅ / ➖ / ⚠️ emit no flag line.
 ## Block B — Match with CV
 
 Read `cv.md`. Create a table with each JD requirement mapped to exact lines in the CV.
+
+**Every stated requirement gets an answer.** Give each requirement that the posting states, required or advantageous, its own row: a match with its CV line, a partial match, or a gap. Never leave one out because it is weak, awkward or minor. In the first column keep the posting's own words, also when the report is in another language (add a translation after them if it helps): Post-evaluation compares that column with the posting.
 
 **Adapted to the archetype:**
 - If FDE → prioritize delivery speed and client-facing proof points
@@ -592,6 +594,17 @@ Save full evaluation in `reports/{###}-{company-slug}-{YYYY-MM-DD}.md`.
 ```
 
 **Machine Summary (required):** every report carries a `## Machine Summary` YAML fence directly after the header — same schema, exact field names, and rules as the "Machine Summary" block in `batch/batch-prompt.md` (do not duplicate the schema here; that file is the source of truth). It includes `advertised_comp`: the JD's own salary figure **verbatim** (e.g. `"80-90k EUR"`), or `null` when the JD states nothing — never estimated, never replaced with researched market data. This key seeds the advertised salary observation read by `node salary-gap.mjs`. It also includes `risk_summary`: the Risk Summary block mirrored as a map (schema and enum values in `batch/batch-prompt.md`). **Also emit the `dimensions` block** (schema in `batch/batch-prompt.md`) — six per-dimension scores with `evidence` anchors (e.g. `cv.md:L41`) so the anti-fabrication rule is auditable; the global score stays the same number, `dimensions` just records how it was reached. Verified by `node validate-report.mjs` (#improvement-plan M1).
+
+**Requirement check (required):** compare the saved report with the posting text. If the text is not in a file yet, write it word for word to `jds/{company-slug}-{role-slug}.md` first.
+
+```bash
+node requirement-coverage.mjs reports/{###}-{company-slug}-{YYYY-MM-DD}.md jds/{file}.md --summary
+```
+
+- Add a Block B row, a match or a gap, for each listed requirement, or "not named" part of one, that Block B does not answer.
+- Then bring the rest of the report in line with a new gap: the Gaps section, `hard_stops` or `soft_gaps` in the Machine Summary, and, if the score changes, the score in the header, in the score table and in the Machine Summary with its `dimensions`.
+- The script compares words, not meaning. Leave a requirement as it is when the closest entry already answers it, or when the line is not a requirement.
+- If it says "Not checked", or lists parts that were "not compared", go through those requirements yourself.
 
 ### 2. Record in tracker
 

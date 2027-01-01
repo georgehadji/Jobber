@@ -1,12 +1,12 @@
 # Modo: pipeline -- Inbox de URLs (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Processa URLs de vagas acumuladas em `data/pipeline.md`. O candidato adiciona URLs quando quiser e depois executa `/jobber pipeline` para processar todas de uma vez.
 
 ## Workflow
 
-1. **Ler** `data/pipeline.md` → buscar itens `- [ ]` na seção "Pendentes"
+1. **Ler** `data/pipeline.md` → buscar itens `- [ ]` na seção "Pendentes". Antes, execute `node deadlines.mjs --expire --summary`: move para "Processadas" as linhas cuja data `closes:` já passou e mostra as vagas que fecham em 7 dias. Processe essas primeiro e copie a data para `closing_date` no relatório.
 2. **Para cada URL pendente**:
    a. Reservar o próximo `REPORT_NUM` sequencial de forma atômica executando `node reserve-report-num.mjs` (e liberar o sentinel executando `node reserve-report-num.mjs --release <num>` após a gravação do relatório)
    b. **Extrair JD** usando Playwright (browser_navigate + browser_snapshot) → WebFetch → WebSearch
@@ -39,7 +39,7 @@ Processa URLs de vagas acumuladas em `data/pipeline.md`. O candidato adiciona UR
 ## Detecção inteligente de JD a partir da URL
 
 1. **Playwright (preferido):** `browser_navigate` + `browser_snapshot`. Funciona com todas as SPAs.
-   - **Opcional — extrator CLI (`scan.extractor: cli` em `config/profile.yml`):** execute `node browser-extract.mjs <url>` (`--mode jd`) em vez disso — `{ "url", "title", "text" }` compacto, menos tokens (depende do portal). **Recorre em silêncio** a `browser_navigate` + `browser_snapshot` em caso de erro ou ausência.
+   - **Opcional — extrator CLI (`scan.extractor: cli` em `config/profile.yml`):** execute `node browser-extract.mjs <url>` (`--mode jd`) em vez disso — `{ "url", "title", "text", "warnings"? }` compacto, menos tokens (depende do portal). **Recorre em silêncio** a `browser_navigate` + `browser_snapshot` em caso de erro ou ausência. Mostre ao usuário qualquer `warnings`.
 2. **WebFetch (fallback):** Para páginas estáticas ou quando Playwright não está disponível.
 3. **WebSearch (último recurso):** Buscar em portais secundários que indexam o JD.
 

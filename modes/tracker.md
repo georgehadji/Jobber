@@ -32,7 +32,7 @@ Possible states: <!-- machine:application-status:inline begin -->`Evaluated` →
 - `Hired` = Offer accepted, job landed! (terminal)
 <!-- machine:application-status:list end -->
 
-If the user asks to update a state, use the canonical CLI — `node set-status.mjs <report#|company> <state>` — rather than hand-editing the row: it validates the state, holds the tracker lock, and appends the transition to `data/status-log.tsv` (the ledger `funnel-velocity.mjs` reads). When the user states the real event date ("they replied on Tuesday", "rejected me last week"), pass `--on YYYY-MM-DD` so the ledger records when it actually happened, not when it was typed in. Hand-edit only what set-status can't express (non-status cells).
+If the user asks to update a state, use the canonical CLI — `node set-status.mjs <report#|company> <state>` — rather than hand-editing the row: it validates the state, holds the tracker lock, and appends the transition to `data/status-log.tsv` (the ledger `funnel-velocity.mjs` reads). When the user states the real event date ("they replied on Tuesday", "rejected me last week"), pass `--on YYYY-MM-DD` so the ledger records when it actually happened, not when it was typed in. When the new state is `Applied`, also run `node save-posting.mjs <tracker#>`: it keeps the posting text for the interview, and changes nothing if a copy is already there. If it cannot save the posting, say so and offer to save text that the user pastes (`--text <file>`). Hand-edit only what set-status can't express (non-status cells).
 
 **Salary observations:** when the user reports a confirmed compensation figure for a row ("recruiter said 84k", "offer letter says 92k", "signed at 90k"), append one `actual` observation line to `data/salary-observations.tsv` (create the file if missing; format per `docs/SCRIPTS.md` → salary-gap) with the source tier matching how the figure arrived: `recruiter-verbal` for a spoken figure, `offer-letter` for a written offer, `contract` for a signed contract. The log is append-only — a new figure is a new line, never an edit of a prior one. Then echo that application's gap in one line (advertised vs actual vs desired); `node salary-gap.mjs --summary` shows the full picture.
 
@@ -51,6 +51,7 @@ Also show statistics:
 - % with PDF generated
 - % with report generated
 - If `data/salary-observations.tsv` has confirmed `actual` observations, include the output of `node salary-gap.mjs --summary` (advertised→actual gaps, desired attainment)
+- Show the output of `node deadlines.mjs --summary` first when it lists anything: roles evaluated but not applied to that close within 7 days, and those already closed. Suggest `Discarded` for a closed one, and change it only when the user agrees
 - If the tracker has Applied-or-beyond rows, include the output of `node funnel-velocity.mjs --summary` (funnel rates vs market benchmarks, in-flight waits, stage velocity once `data/status-log.tsv` has data). Keep its honesty framing intact: the selection-bias note on above-range rates, censored counts next to medians, and no multiplier claims the script itself didn't print
 
 For the full lifetime stats view (cumulative funnel, scanner totals, portal

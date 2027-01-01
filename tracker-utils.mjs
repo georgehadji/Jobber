@@ -89,6 +89,39 @@ export function resolveTrackerPath(rootDir) {
 }
 
 /**
+ * File-name part for a company or role.
+ *
+ * @param {unknown} text
+ * @returns {string}
+ */
+export function artifactSlug(text) {
+  // Letters of every script: an ASCII-only filter turned each Greek or Cyrillic name into the same ''.
+  const slug = String(text ?? '').normalize('NFC')
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, '')
+    .replace(/[\s_]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60);
+  // File systems limit a name to 255 bytes, and these letters take 2-4 bytes each.
+  return Buffer.from(slug).subarray(0, 100).toString().replace(/\uFFFD+$/, '') || 'unknown';
+}
+
+/**
+ * Folder that holds what was sent for one tracker row (CV, posting, outcome log).
+ * The row number is the identity: a folder that exists is found again after the
+ * company or role cell was corrected.
+ *
+ * @param {string} trackerDir - Folder of applications.md.
+ * @param {{ num: number, company: string, role: string }} row
+ * @returns {string}
+ */
+export function outcomeDirFor(trackerDir, row) {
+  const parent = join(trackerDir, 'outcomes');
+  const existing = existsSync(parent) && readdirSync(parent).find((name) => name.startsWith(`${row.num}_`));
+  return join(parent, existing || `${row.num}_${artifactSlug(row.company)}_${artifactSlug(row.role)}`);
+}
+
+/**
  * Convert the tracker path into one stable absolute spelling before hashing it.
  *
  * Equivalent tracker paths can be written in multiple ways, such as a relative

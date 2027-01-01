@@ -1,12 +1,12 @@
 # Mode: pipeline -- Inbox URL (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 Memproses URL lowongan yang menumpuk di `data/pipeline.md`. Kandidat menambahkan URL kapan pun ia mau lalu menjalankan `/jobber pipeline` untuk memproses semuanya sekaligus.
 
 ## Alur kerja
 
-1. **Baca** `data/pipeline.md` -> temukan item `- [ ]` di bagian "Menunggu" / "Pending" / "Pendientes"
+1. **Baca** `data/pipeline.md` -> temukan item `- [ ]` di bagian "Menunggu" / "Pending" / "Pendientes". Jalankan dulu `node deadlines.mjs --expire --summary`: baris yang tanggal `closes:`-nya sudah lewat dipindahkan ke "Diproses", dan lowongan yang tutup dalam 7 hari ditampilkan. Proses itu lebih dulu dan salin tanggalnya ke `closing_date` di laporan.
 2. **Untuk setiap URL yang menunggu**:
    a. Pesan `REPORT_NUM` urut berikutnya secara atomik dengan menjalankan `node reserve-report-num.mjs` (dan lepas sentinel dengan menjalankan `node reserve-report-num.mjs --release <num>` setelah report ditulis)
    b. **Ekstrak lowongan** dengan Playwright (`browser_navigate` + `browser_snapshot`) -> WebFetch -> WebSearch
@@ -38,7 +38,7 @@ Memproses URL lowongan yang menumpuk di `data/pipeline.md`. Kandidat menambahkan
 ## Deteksi cerdas lowongan dari URL
 
 1. **Playwright (diutamakan):** `browser_navigate` + `browser_snapshot`. Berfungsi dengan semua SPA.
-   - **Opsional — ekstraktor CLI (`scan.extractor: cli` di `config/profile.yml`):** jalankan `node browser-extract.mjs <url>` (`--mode jd`) sebagai gantinya — `{ "url", "title", "text" }` ringkas, lebih sedikit token (bergantung portal). **Kembali diam-diam** ke `browser_navigate` + `browser_snapshot` jika gagal atau tidak ada.
+   - **Opsional — ekstraktor CLI (`scan.extractor: cli` di `config/profile.yml`):** jalankan `node browser-extract.mjs <url>` (`--mode jd`) sebagai gantinya — `{ "url", "title", "text", "warnings"? }` ringkas, lebih sedikit token (bergantung portal). **Kembali diam-diam** ke `browser_navigate` + `browser_snapshot` jika gagal atau tidak ada. Tampilkan setiap `warnings` kepada pengguna.
 2. **WebFetch (fallback):** Untuk halaman statis atau ketika Playwright tidak tersedia.
 3. **WebSearch (upaya terakhir):** Cari di portal sekunder yang mengindeks lowongan.
 

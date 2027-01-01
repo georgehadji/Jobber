@@ -1,6 +1,6 @@
 # モード: pipeline -- URL Inbox (Second Brain)
 
-<!-- jobber-source-sha: 121804185bbf0c1b2c7c5e83cfcdb98c90beaddd -->
+<!-- jobber-source-sha: e0671e2f70f63a2d7ae407803bb42b36111b4694 -->
 
 `data/pipeline.md` に保存された job URLs を処理する。ユーザーはいつでも URL を追加し、後から `/jobber pipeline` を実行してまとめて処理する。
 
@@ -20,7 +20,7 @@ Per-URL loop の前に、zero-token liveness checker で pending URLs をまと�
 
 ## Workflow
 
-1. **Read** `data/pipeline.md` → "Pending" section の `- [ ]` items を探す。最初に上の **Liveness sweep** を実行し、expired entries を落としてから続行する。
+1. **Read** `data/pipeline.md` → "Pending" section の `- [ ]` items を探す。最初に上の **Liveness sweep** を実行し、expired entries を落としてから続行する。その前に `node deadlines.mjs --expire --summary` を実行する。`closes:` の日付を過ぎた行を "Processed" に移し、7 日以内に締め切られる求人を表示する。それらを先に処理し、日付をレポートの `closing_date` に写す。
 2. **For each surviving pending URL**:
    a. `node reserve-report-num.mjs` を実行して次の `REPORT_NUM` を atomically claim する（report が書き込まれたら `node reserve-report-num.mjs --release <num>` で sentinel を release）
    b. **Extract JD** using Playwright（browser_navigate + browser_snapshot）→ WebFetch → WebSearch
@@ -59,7 +59,7 @@ Pending lines are `- [ ] {url} | {company} | {title} | {location}`. Scanner は 
 ## Intelligent JD detection from URL
 
 1. **Playwright (preferred):** `browser_navigate` + `browser_snapshot`. すべての SPA で動く。
-   - **オプション — CLI 抽出 (`config/profile.yml` の `scan.extractor: cli`):** 代わりに `node browser-extract.mjs <url>`（`--mode jd`）を実行 — コンパクトな `{ "url", "title", "text" }`、トークン数が少ない（ポータル依存）。エラー時や未導入時は**静かに** `browser_navigate` + `browser_snapshot` へフォールバック。
+   - **オプション — CLI 抽出 (`config/profile.yml` の `scan.extractor: cli`):** 代わりに `node browser-extract.mjs <url>`（`--mode jd`）を実行 — コンパクトな `{ "url", "title", "text", "warnings"? }`、トークン数が少ない（ポータル依存）。エラー時や未導入時は**静かに** `browser_navigate` + `browser_snapshot` へフォールバック。`warnings` があればユーザーに示す。
 2. **WebFetch (fallback):** Static pages または Playwright が unavailable な場合。
 3. **WebSearch (last resort):** JD を index している secondary portals で検索。
 

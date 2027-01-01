@@ -1,12 +1,12 @@
 // tests/machine-scan-history.test.mjs — STATE-MACHINES-PLAN Phase 4.5 (M13): the scan-history machine.
 // Parity: every status string any writer can put in data/scan-history.tsv (scan.mjs, scan-interamt.mjs,
 // modes/scan.md) is a state of templates/machines/scan-history.yml; the dedup rule the machine documents
-// (only `added` can lapse; everything else is permanent) is what shouldDedupScanHistoryRow does today.
+// (only `added` and `cooldown` can lapse, `unreachable` never dedups alone, the rest is permanent) is what shouldDedupScanHistoryRow does today.
 import { pass, fail, ROOT } from './helpers.mjs';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { loadMachine, canonicalize, check } from '../lib/state-machine.mjs';
-import { shouldDedupScanHistoryRow, formatScanHistoryRow, buildCooldownFilter, guardStatusFor } from '../scan.mjs';
+import { shouldDedupScanHistoryRow, seenUrlsFromHistory, formatScanHistoryRow, buildCooldownFilter, guardStatusFor } from '../scan.mjs';
 import { SCAN_STATUS, COOLDOWN_PREFIX } from '../lib/scan-history-status.mjs';
 import { detectReposts } from '../detect-reposts.mjs';
 import { classifyLiveness } from '../liveness-core.mjs';
@@ -23,8 +23,8 @@ const stateOf = status => canonicalize(machine, String(status).startsWith('coold
 const SKIPPED = ids.filter(i => i.startsWith('skipped_'));
 
 // ── loads valid ───────────────────────────────────────────────────────────
-eq('loads via loadMachine with the 10 declared states', ids, ['added', 'skipped_expired', 'skipped_no_apply_control', 'skipped_invalid_url', 'skipped_blocked_host', 'skipped_title', 'skipped_location', 'skipped_date', 'skipped_dup', 'cooldown']);
-eq('initial is added; every skipped_* is terminal; added and cooldown are not', [machine.initial, machine.states.filter(s => s.terminal).map(s => s.id)], ['added', SKIPPED]);
+eq('loads via loadMachine with the 11 declared states', ids, ['added', 'skipped_expired', 'skipped_no_apply_control', 'skipped_invalid_url', 'skipped_blocked_host', 'skipped_title', 'skipped_location', 'skipped_date', 'skipped_dup', 'cooldown', 'unreachable']);
+eq('initial is added; every skipped_* is terminal; added, cooldown and unreachable are not', [machine.initial, machine.states.filter(s => s.terminal).map(s => s.id)], ['added', SKIPPED]);
 eq('the cooldown pattern maps to its state; a different prefix does not (control)', [stateOf('cooldown:Acme:2026-12-01'), stateOf('cooldowns:Acme')], ['cooldown', null]);
 
 // ── parity: every status a writer can emit is declared ───────────────────
@@ -55,8 +55,8 @@ const skippedTokens = text => [...new Set([...text.matchAll(/\bskipped_[a-z_]+\b
   const cd = buildCooldownFilter({ Acme: { last_apply_date: '2026-01-01', same_role_days: 30, applied_to: ['T'] } }, '2026-01-10')({ company: 'Acme', title: 'T' });
   eq('buildCooldownFilter reason is cooldown:<company>:<date>', cd.reason, 'cooldown:Acme:2026-01-31');
   eq('control: the cooldown reason is parsed back to the cooldown state', stateOf(cd.reason), 'cooldown');
-  eq('SCAN_STATUS / COOLDOWN_PREFIX equal the registry ids (the literals they replaced)', [SCAN_STATUS.ADDED, SCAN_STATUS.EXPIRED, SCAN_STATUS.NO_APPLY_CONTROL, SCAN_STATUS.INVALID_URL, SCAN_STATUS.BLOCKED_HOST, COOLDOWN_PREFIX],
-    ['added', 'skipped_expired', 'skipped_no_apply_control', 'skipped_invalid_url', 'skipped_blocked_host', 'cooldown:']);
+  eq('SCAN_STATUS / COOLDOWN_PREFIX equal the registry ids (the literals they replaced)', [SCAN_STATUS.ADDED, SCAN_STATUS.EXPIRED, SCAN_STATUS.NO_APPLY_CONTROL, SCAN_STATUS.INVALID_URL, SCAN_STATUS.BLOCKED_HOST, COOLDOWN_PREFIX, SCAN_STATUS.UNREACHABLE],
+    ['added', 'skipped_expired', 'skipped_no_apply_control', 'skipped_invalid_url', 'skipped_blocked_host', 'cooldown:', 'unreachable']);
   eq('guardStatusFor returns skipped_blocked_host for blocked_host, else skipped_invalid_url',
     ['blocked_host', 'invalid_url', 'unsupported_protocol'].map(guardStatusFor), ['skipped_blocked_host', 'skipped_invalid_url', 'skipped_invalid_url']);
   {
@@ -94,7 +94,27 @@ const skippedTokens = text => [...new Set([...text.matchAll(/\bskipped_[a-z_]+\b
   eq('...and lapses after it (so cooldown is the one non-added state that is not permanent)', shouldDedupScanHistoryRow({ ...old, status: 'cooldown:Acme:2000-01-01' }, policy), false);
   eq('an unrecognised status is deduped like a skipped_* row (policy unknown_input: flag, never rejected)', shouldDedupScanHistoryRow({ ...old, status: 'bogus_state' }, policy), true);
   eq('machine terminal flag agrees with the code: terminal <=> deduped forever',
-    ids.map(i => [i, machine.states.find(s => s.id === i).terminal === (i !== 'added' && i !== 'cooldown')]).filter(([, ok]) => !ok), []);
+    ids.map(i => [i, machine.states.find(s => s.id === i).terminal === !['added', 'cooldown', 'unreachable'].includes(i)]).filter(([, ok]) => !ok), []);
+}
+
+// ── unreachable: retried, then given up on ────────────────────────────────
+{
+  const U = 'https://a.co/jobs/1';
+  const hist = (...rows) => ['url\tfirst_seen\tportal\ttitle\tcompany\tstatus', ...rows.map(([date, status, url = U]) => `${url}\t${date}\tp\tT\tAcme\t${status}`)].join('\n');
+  const seen = (...rows) => seenUrlsFromHistory(hist(...rows)).seen.size;
+  eq('one failed fetch does not hide the URL; skipped_expired does (control)', [seen(['2026-01-01', 'unreachable']), seen(['2026-01-01', 'skipped_expired'])], [0, 1]);
+  eq('three failures over 2 days give up; two failures or a single-day burst do not', [
+    seen(['2026-01-01', 'unreachable'], ['2026-01-02', 'unreachable'], ['2026-01-03', 'unreachable']),
+    seen(['2026-01-01', 'unreachable'], ['2026-01-09', 'unreachable']),
+    seen(['2026-01-01', 'unreachable'], ['2026-01-01', 'unreachable'], ['2026-01-02', 'unreachable']),
+  ], [1, 0, 0]);
+  eq('failures of different URLs are counted apart', seen(['2026-01-01', 'unreachable'], ['2026-01-05', 'unreachable', 'https://a.co/jobs/2'], ['2026-01-09', 'unreachable']), 0);
+  {
+    const rows = (...statuses) => seenUrlsFromHistory(hist(...statuses.map((s, i) => [`2026-01-0${i + 1}`, s])), { recheckAfterDays: 30, today: '2026-12-01' }).seen.size;
+    eq('a successful open resets the failure count; three in a row still give up (control)', [rows('unreachable', 'unreachable', 'added', 'unreachable'), rows('unreachable', 'unreachable', 'unreachable'), rows('added', 'unreachable', 'unreachable', 'unreachable')], [0, 1, 1]);
+  }
+  eq('a later successful row counts as seen', seen(['2026-01-01', 'unreachable'], ['2026-01-02', 'added']), 1);
+  eq('unreachable rows are not reported as recheck-eligible', seenUrlsFromHistory(hist(['2026-01-01', 'unreachable'])).recheckEligible, 0);
 }
 
 // ── check() kinds ────────────────────────────────────────────────────────

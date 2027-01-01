@@ -664,10 +664,11 @@ stateDiagram-v2
 | `skipped_date` | `skipped_date` | yes | (none) | Published before the last scan. Written by scan-interamt.mjs only. Deduped permanently |
 | `skipped_dup` | `skipped_dup` | yes | (none) | Duplicate offer. Written by scan-interamt.mjs and the scan agent mode. Deduped permanently |
 | `cooldown` | `cooldown` | no | (none) | Written as the PATTERN `cooldown:<company>:<YYYY-MM-DD>` (scan.mjs:~780,798, grouped at ~2462), never the bare word; the registry cannot match a pattern, so canonicalize the text before the first colon. Deduped only while today is before the date, then the URL is eligible again |
+| `unreachable` | `unreachable` | no | (none) | The scan agent could not open the page (timeout, 403, bot check), so nothing is known about the posting. Retried on later scans; deduped only once the URL has 3 such rows in a row spanning 2 or more days |
 
 ### Transitions
 
-- `added` → `skipped_expired`, `skipped_no_apply_control`, `skipped_invalid_url`, `skipped_blocked_host`, `cooldown`
+- `added` → `skipped_expired`, `skipped_no_apply_control`, `skipped_invalid_url`, `skipped_blocked_host`, `cooldown`, `unreachable`
 - `skipped_expired` → (terminal: no outgoing transitions)
 - `skipped_no_apply_control` → (terminal: no outgoing transitions)
 - `skipped_invalid_url` → (terminal: no outgoing transitions)
@@ -676,7 +677,8 @@ stateDiagram-v2
 - `skipped_location` → (terminal: no outgoing transitions)
 - `skipped_date` → (terminal: no outgoing transitions)
 - `skipped_dup` → (terminal: no outgoing transitions)
-- `cooldown` → `added`, `skipped_expired`, `skipped_no_apply_control`, `skipped_invalid_url`, `skipped_blocked_host`
+- `cooldown` → `added`, `skipped_expired`, `skipped_no_apply_control`, `skipped_invalid_url`, `skipped_blocked_host`, `unreachable`
+- `unreachable` → `added`, `skipped_expired`, `skipped_no_apply_control`, `skipped_invalid_url`, `skipped_blocked_host`, `cooldown`
 
 ### Diagram
 
@@ -692,17 +694,26 @@ stateDiagram-v2
   state "skipped_date" as skipped_date
   state "skipped_dup" as skipped_dup
   state "cooldown" as cooldown
+  state "unreachable" as unreachable
   [*] --> added
   added --> skipped_expired
   added --> skipped_no_apply_control
   added --> skipped_invalid_url
   added --> skipped_blocked_host
   added --> cooldown
+  added --> unreachable
   cooldown --> added
   cooldown --> skipped_expired
   cooldown --> skipped_no_apply_control
   cooldown --> skipped_invalid_url
   cooldown --> skipped_blocked_host
+  cooldown --> unreachable
+  unreachable --> added
+  unreachable --> skipped_expired
+  unreachable --> skipped_no_apply_control
+  unreachable --> skipped_invalid_url
+  unreachable --> skipped_blocked_host
+  unreachable --> cooldown
   skipped_expired --> [*]
   skipped_no_apply_control --> [*]
   skipped_invalid_url --> [*]

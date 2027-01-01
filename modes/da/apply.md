@@ -1,6 +1,6 @@
 # Mode: apply -- Live-assistent til ansøgningsformularer
 
-<!-- jobber-source-sha: 6528cc997e0289c5f5c70fe57b97b466a31513f5 -->
+<!-- jobber-source-sha: dae5fdf34b6d9e03ae09b5908b150d4e96eef6fb -->
 
 Interaktiv mode til det øjeblik, hvor kandidaten udfylder en ansøgningsformular i Chrome. Den læser, hvad der er på skærmen, indlæser konteksten fra opslagets tidligere evaluering og genererer personaliserede svar til hvert spørgsmål i formularen.
 
@@ -104,6 +104,7 @@ Noter:
 ## Trin 6 -- Efter ansøgningen (valgfrit)
 
 Hvis kandidaten bekræfter, at ansøgningen er sendt:
+0. Gem opslagets tekst, mens det stadig er åbent: `node save-posting.mjs {num}` (`{num}` = rækkens nummer i trackeren). En kopi, der allerede findes, bevares. Kan opslaget ikke hentes, så gem teksten ordret i en fil og brug `--text <fil>`
 1. Opdatér status til "Applied" med det kanoniske CLI: `node set-status.mjs <report#> Applied` (redigér ikke `applications.md`-tabellen i hånden)
 2. Opdatér report'ens Blok G med de endelige svar
 3. Foreslå næste trin: `/jobber contacto` til LinkedIn-outreach mod den ansættende leder

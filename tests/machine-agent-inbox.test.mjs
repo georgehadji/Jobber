@@ -50,7 +50,7 @@ if (tmp) {
     writeFileSync(file, '# Agent Inbox\n\n- [x] done one\n- [ ] open one\n- [X] done two\n- [ ] open two\n');
     eq('list shows pending only, numbered, with the `[ ]` box', cli('list').out, ' 1. [ ] open one\n 2. [ ] open two\n');
     eq('control: list --all shows both boxes (`[x]` for resolved, `[X]` normalised to `[x]`)', cli('list', '--all').out,
-      ' 1. [x] done one\n 2. [ ] open one\n 3. [x] done two\n 4. [ ] open two\n');
+      '    [x] done one\n 1. [ ] open one\n    [x] done two\n 2. [ ] open two\n');
 
     // Known hazard pinned: WITHOUT `--expect`, `resolve N` stays positional on the PENDING view (the guarded form is
     // covered in tests/agent-inbox-expect.test.mjs).

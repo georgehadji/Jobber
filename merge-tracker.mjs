@@ -227,8 +227,9 @@ function extractReportNum(reportStr) {
 // `Job 202606-116491`, `Job ID 65136`, `Posting ID 5340`, `JR00124259`,
 // `Ref R2857957`. The label is required so we don't grab an unrelated number
 // (a salary figure, a date fragment) — only text explicitly tagged as a
-// req/job/posting/reference id counts.
-const REQ_NUMBER_RE = /\b(?:job\s*id|posting\s*id|requisition|req|jr|job|posting|ref(?:erence)?|r_)[\s:#_-]*([a-z][a-z0-9-]*\d[a-z0-9-]*|\d[a-z0-9-]*)\b/i;
+// req/job/posting/reference id counts. A length of time ("posting 12 days old",
+// "job 6-month contract") is not an id.
+const REQ_NUMBER_RE = /\b(?:job\s*id|posting\s*id|requisition|req|jr|job|posting|ref(?:erence)?|r_)[\s:#_-]*(?!\d{1,3}(?:-\d{1,3})?\+?[\s-]*(?:hours?|days?|weeks?|months?|years?)\b)([a-z][a-z0-9-]*\d[a-z0-9-]*|\d[a-z0-9-]*)\b/i;
 
 /**
  * Extract a req/job/posting number from a tracker Notes cell, if present.
@@ -689,6 +690,13 @@ if (STRICT && premergeErrors.length > 0) {
   console.error(`\n❌ Pre-merge validation failed (--strict): ${premergeErrors.length} of ${tsvFiles.length} pending TSV(s) are malformed and were NOT merged:`);
   for (const f of premergeErrors) console.error(`   - ${f}`);
   console.error('Fix or remove the file(s), then re-run. No changes were written.');
+  trackerLock.release();
+  process.exit(1);
+}
+// New rows go directly under the header separator. Without one they had nowhere to go, yet their
+// TSVs were archived and the summary said "added". Refuse before anything is written.
+if (parsedAdditions.size > 0 && !appLines.some(line => SEPARATOR_ROW_RE.test(line))) {
+  console.error(`❌ ${APPS_FILE} has no table separator row (|---|---|, closed with a pipe), so rows cannot be added. No changes were written; the TSVs stay in ${ADDITIONS_DIR}. Repair the table header, then re-run.`);
   trackerLock.release();
   process.exit(1);
 }

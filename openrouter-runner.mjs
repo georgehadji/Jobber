@@ -32,6 +32,9 @@ import {
 import { TokenAccumulator, formatBreakdown, normalizeOpenAIUsage } from './lib/token-tracker.mjs';
 import { baseUrlFor, apiKeyFor, pinnedModelFor, MAX_OUTPUT_TOKENS } from './lib/llm-providers.mjs';
 import { appendPending, markProcessed, markError } from './lib/pipeline-inbox.mjs';
+import { cleanPosting } from './posting-guard.mjs';
+import { stripHtml } from './providers/agentic-jobs.mjs';
+import { normalizeUrlForDedup, seenUrlsFromHistory } from './scan.mjs';
 
 
 // "No tier assessed" value (legitimacy-tier machine `unconfirmed`; same spelling as eval-runner after D13).
@@ -419,8 +422,11 @@ async function fetchJobPage(url) {
       await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
       await page.waitForTimeout(2000); // wait for SPA render
       const text = await page.evaluate(() => {
-        document.querySelectorAll('script,style,nav,footer,header').forEach(el => el.remove());
-        return (document.body?.innerText || document.body?.textContent || '').replace(/\s+/g, ' ').trim();
+        document.querySelectorAll('nav,footer,header').forEach(el => el.style.setProperty('display', 'none', 'important'));
+        // Read before dropping <style>: without it, text the page hides becomes visible.
+        const visible = document.body?.innerText?.trim();
+        document.querySelectorAll('script,style').forEach(el => el.remove());
+        return (visible || document.body?.textContent || '').replace(/\s+/g, ' ').trim();
       });
       return text.slice(0, 16_000);
     } catch (e) {
@@ -430,14 +436,21 @@ async function fetchJobPage(url) {
     }
   }
 
-  // Plain HTTP fallback
+  return fetchJobPagePlain(url);
+}
+
+/** Read a posting without a browser. CSS is not applied, so hidden text cannot be left out. */
+export async function fetchJobPagePlain(url) {
+  console.warn('⚠️  Read without a browser: text that the page hides is included. Check the posting yourself.');
   try {
     const r = await fetch(url, {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; jobber/1.0)' }
     });
     if (!r.ok) throw new Error(`HTTP ${r.status} ${r.statusText}`);
     const html = await r.text();
-    return html.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 16_000);
+    // Many job sites render by script and ship the posting only as ld+json: keep that block.
+    const withPosting = html.replace(/<script\b[^>]*application\/ld\+json[^>]*>([\s\S]*?)<\/script>/gi, ' $1 ');
+    return stripHtml(withPosting).slice(0, 16_000);
   } catch (e) {
     throw new Error(`Could not fetch job page: ${e.message}`);
   }
@@ -510,7 +523,7 @@ async function markPipelineDone(url, reportRelPath, file = PIPELINE_PATH) {
 
 async function addToPipeline(entries) {
   const history = readFile('data/scan-history.tsv') ?? 'url\tfirst_seen\tportal\ttitle\tcompany\tstatus\tlocation\n';
-  const seenUrls = new Set(history.split('\n').slice(1).map(l => l.split('\t')[0]).filter(Boolean));
+  const { seen: seenUrls } = seenUrlsFromHistory(history);
 
   const existingApps     = readFile('data/applications.md') ?? '';
   // extract URLs already tracked in applications.md (mirrors scan.mjs dedup logic)
@@ -525,7 +538,7 @@ async function addToPipeline(entries) {
   let newEntries = [];
   await appendPending(PIPELINE_PATH, (existingPipeline) => {
     newEntries = entries.filter(e => {
-      if (seenUrls.has(e.url)) return false;
+      if (seenUrls.has(normalizeUrlForDedup(e.url))) return false;
       if (appliedUrls.has(e.url)) return false;
       // skip if already queued in pipeline
       if (existingPipeline.includes(e.url)) return false;
@@ -648,6 +661,8 @@ export async function cmdEvaluate(input, ctx, { call = callOpenRouter, fetchPage
       return null;
     }
   }
+
+  jdText = cleanPosting(jdText);
 
   console.log('\nEvaluating...');
   const systemPrompt = buildSystemPrompt(modeContent, ctx);
