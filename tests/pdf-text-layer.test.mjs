@@ -117,6 +117,25 @@ try {
   } else {
     fail(`single-page perPage/text mismatch: ${JSON.stringify({ perPage, text })}`);
   }
+
+  // 11. Kerned arrays (TJ), the ' operator and a Td move decode as before.
+  const ops = extractPdfText(buildFixturePdf({
+    lines: ['Jane Doe'],
+    rawOps: (enc) => `BT /F1 12 Tf 5 -10.5 Td [<${enc('Jan')}>-12.5 <${enc('e')}> 3 -.5] TJ <${enc('Doe')}> ' ET`,
+  }));
+  if (ops.text === 'Jane\nDoe') pass("TJ arrays with kerning and the ' operator decode");
+  else fail(`TJ / ' decoding changed: ${JSON.stringify(ops)}`);
+
+  // 12. A hostile content stream must not hang the scan. Before the fix, 30 dots took seconds and
+  //     each extra one doubled that; the long digit run grew with the square of its length.
+  for (const [name, junk] of [['an unclosed TJ array of dots', `[${'.'.repeat(30)}x`], ['a long digit run', '1'.repeat(150000)]]) {
+    const pdf = buildFixturePdf({ lines: ['Jane'], rawOps: (enc) => `BT /F1 12 Tf ${junk} <${enc('Jane')}> Tj ET` });
+    const start = performance.now();
+    const { text: got } = extractPdfText(pdf);
+    const ms = Math.round(performance.now() - start);
+    if (got === 'Jane' && ms < 1000) pass(`${name} does not slow extraction, and the text after it is read`);
+    else fail(`${name}: ${ms} ms, text ${JSON.stringify(got)}`);
+  }
 } catch (e) {
   fail(`pdf-text-layer tests crashed: ${e.message}\n${e.stack}`);
 }

@@ -70,7 +70,7 @@ try {
     const out = readFileSync(f, 'utf8');
     const headers = out.split('\n').filter((l) => l.startsWith('## '));
     const pendBlock = out.slice(out.indexOf(`## ${pend}`), out.indexOf(`## ${proc}`));
-    if (JSON.stringify(headers) !== JSON.stringify([`## ${pend}`, `## ${proc}`]) || !pendBlock.includes('https://c.example/jobs/3')) fail(`appendPending ${pend}: ${JSON.stringify(headers)}`);
+    if (JSON.stringify(headers) !== JSON.stringify([`## ${pend}`, `## ${proc}`]) || !pendBlock.includes('- [ ] https://c.example/jobs/3 | Gamma | PM')) fail(`appendPending ${pend}: ${JSON.stringify(headers)}`);
   }
   pass('appendPending adds under the localized Pending header (no second Pending section)');
 

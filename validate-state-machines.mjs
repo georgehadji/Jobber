@@ -206,13 +206,13 @@ function taintedNames(text, base, isSh) {
     for (const [name, r] of decls) {
       // reading a tracked file, or taking its directory, does not make the result that file's path
       if (tainted.has(name) || /\b\w*read\w*\s*\(|dirname\s*\(/i.test(r)) continue;
-      if (r.includes(base) || HINTS[base]?.ident.test(r) || [...tainted].some(t => new RegExp(`(?<![\\w$])${t.replace(/\$/g, '\\$')}(?![\\w$])`).test(r))) { tainted.add(name); changed = true; }
+      if (r.includes(base) || HINTS[base]?.ident.test(r) || [...tainted].some(t => new RegExp(`(?<![\\w$])${t.replace(/\W/g, '\\$&')}(?![\\w$])`).test(r))) { tainted.add(name); changed = true; }
     }
   }
   return tainted;
 }
 
-const mentions = (arg, base, tainted) => arg.includes(base) || HINTS[base]?.ident.test(arg) || [...tainted].some(t => new RegExp(`(?<![\\w$])\\$?\\{?${t.replace(/\$/g, '\\$')}(?![\\w$])`).test(arg));
+const mentions = (arg, base, tainted) => arg.includes(base) || HINTS[base]?.ident.test(arg) || [...tainted].some(t => new RegExp(`(?<![\\w$])\\$?\\{?${t.replace(/\W/g, '\\$&')}(?![\\w$])`).test(arg));
 const lineOf = (text, idx) => text.slice(0, idx).split('\n').length;
 
 /** [{line, base}] write sites in `text` whose target mentions one of the persisted file basenames. */
