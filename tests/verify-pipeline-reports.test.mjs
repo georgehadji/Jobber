@@ -154,3 +154,39 @@ try {
 } catch (e) {
   fail(`verify-pipeline duplicate tracker number test crashed: ${e.message}`);
 }
+
+console.log('\n🧪 Testing verify-pipeline with non-Latin names...');
+{
+  let tmp = null;
+  try {
+    tmp = mkdtempSync(join(tmpdir(), 'jobber-verify-greek-'));
+    mkdirSync(join(tmp, 'reports'));
+    const tracker = join(tmp, 'applications.md');
+    const row = (num, company, via, role) => `| ${num} | 2026-01-04 | ${company} | ${via} | ${role} | 4.0/5 | Evaluated | ❌ | — | ok |\n`;
+    writeFileSync(tracker,
+      '# Applications Tracker\n\n' +
+      '| # | Date | Company | Via | Role | Score | Status | PDF | Report | Notes |\n' +
+      '|---|------|---------|-----|------|-------|--------|-----|--------|-------|\n' +
+      row(1, 'Ελληνική Τράπεζα', '—', 'Αναλυτής') +
+      row(2, 'Μουσείο Ακρόπολης', '—', 'Λογιστής') +
+      row(3, 'Εθνική Βιβλιοθήκη', 'Άλφα', 'Αρχειονόμος') +
+      row(4, 'Εθνική Βιβλιοθήκη', 'Βήτα', 'Αρχειονόμος'));
+    const out = run(NODE, ['verify-pipeline.mjs'], {
+      env: { ...process.env, JOBBER_TRACKER: tracker, JOBBER_REPORTS: join(tmp, 'reports') },
+      stdio: ['pipe', 'pipe', 'pipe'],
+    });
+    if (out === null) {
+      fail('verify-pipeline crashed on the non-Latin fixture');
+    } else {
+      const dupes = out.split('\n').filter(l => l.includes('Possible duplicates:')).map(l => l.match(/#\d+/g).join(','));
+      if (dupes.join(' ') === '#3,#4') pass('only the real Greek duplicate is flagged, not two different Greek jobs');
+      else fail(`Greek duplicates flagged: "${dupes.join(' ')}" (want "#3,#4")`);
+      if (/Cross-channel duplicate[^\n]*Άλφα AND Βήτα/.test(out)) pass('two Greek agencies count as two channels');
+      else fail('two different Greek agencies were read as one channel');
+    }
+  } catch (e) {
+    fail(`verify-pipeline non-Latin test crashed: ${e.message}`);
+  } finally {
+    if (tmp) rmSync(tmp, { recursive: true, force: true });
+  }
+}
