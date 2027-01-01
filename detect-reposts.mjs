@@ -4,8 +4,9 @@
  *
  * Reads data/scan-history.tsv, groups rows by company, fuzzy-matches role
  * titles with roleFuzzyMatch from role-matcher.mjs, and flags any
- * company+role that appears 2+ times with different URLs within a 90-day
- * window. Such clusters are almost certainly the same opening being
+ * company+role+location first seen on 2+ different days, with different URLs,
+ * within a 90-day window. Listings first seen on the same day, or in different
+ * places, are parallel openings and not reposts. Such clusters are almost certainly the same opening being
  * re-listed by the employer — useful for tracking stale pipelines and
  * ghost postings.
  *
@@ -111,6 +112,29 @@ function loadScanHistory(path = SCAN_HISTORY_PATH) {
   return parseScanHistory(readFileSync(path, 'utf-8'));
 }
 
+// --- Location matching ---
+// "3 Locations" names no place, so it counts as unknown, like an empty cell.
+function locationTokens(location) {
+  const text = String(location || '').normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
+  return /^\d+ locations?$/.test(text) ? [] : text.match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+// Splits one title group by place. "Berlin" and "Berlin, Germany" are one place.
+// The most specific rows seed the groups, so a bare "Germany" or an unknown
+// location joins a city instead of pulling several cities together.
+// shortcut: "Austin, US" and "Austin, USA" read as two places; add country aliases
+// if real reposts are missed because of it.
+function splitByLocation(rows) {
+  const groups = [];
+  const tagged = rows.map(row => ({ row, tokens: locationTokens(row.location) }));
+  for (const { row, tokens } of tagged.sort((a, b) => b.tokens.length - a.tokens.length)) {
+    const home = groups.find(g => tokens.every(t => g.tokens.has(t)));
+    if (home) home.rows.push(row);
+    else groups.push({ tokens: new Set(tokens), rows: [row] });
+  }
+  return groups.map(g => g.rows);
+}
+
 // --- Core detection ---
 //
 // Group rows by company (case-insensitive), then within each company group
@@ -183,7 +207,7 @@ function detectRepostsInGroup(rows, windowDays) {
   }
 
   const results = [];
-  for (const group of titleGroups) {
+  for (const group of titleGroups.flatMap(splitByLocation)) {
     if (group.length < 2) continue;
     const sorted = [...group].sort((a, b) => (a.date < b.date ? -1 : 1));
     let cluster = [];
@@ -242,13 +266,17 @@ function buildRepostCluster(clusterRows, windowDays) {
   const span = daysBetween(first.date, last.date);
   if (span > windowDays) return null;
 
+  // Listings first seen on one day were open side by side, so they count once.
+  const listedDays = new Set(sorted.map(r => r.dateStr)).size;
+  if (listedDays < 2) return null;
+
   const role = last.title;
   const appearances = sorted.map(r => ({ url: r.url, date: r.dateStr, title: r.title }));
 
   return {
     company: clusterRows[0].company,
     role,
-    repostCount: appearances.length,
+    repostCount: listedDays,
     firstSeen: first.dateStr,
     lastSeen: last.dateStr,
     daysSpan: span,

@@ -8,13 +8,21 @@ export const APPLICATION_ANSWERS_HEADING = '## Application Answers';
 
 const VALID_STATES = new Set(['filled', 'submitted']);
 
+// Every character that JavaScript's ^ treats as a line start, so that no answer can
+// open a line that reads as a report heading.
+function unixLines(value) {
+  return String(value ?? '').replace(/\r\n?|[\u2028\u2029]/g, '\n');
+}
+
 function inline(value) {
   return String(value ?? '').replace(/\s+/g, ' ').trim();
 }
 
 function valueText(value) {
   if (Array.isArray(value)) return value.map(inline).filter(Boolean).join(', ');
-  return String(value ?? '').trim();
+  // Indent continuation lines into the list item: a bare "## " line would end the
+  // section early the next time upsertApplicationAnswersSection() replaces it.
+  return unixLines(value).trim().replace(/\n(?=.)/g, '\n   ');
 }
 
 function pick(object, keys) {
@@ -46,7 +54,7 @@ function normalizeDate(date) {
 }
 
 function quoteBlock(value) {
-  const text = String(value ?? '').replace(/\r\n/g, '\n').trim();
+  const text = unixLines(value).trim();
   if (!text) return '> Not recorded.';
   return text.split('\n').map((line) => `> ${line}`).join('\n');
 }
@@ -152,7 +160,7 @@ export function upsertApplicationAnswersSection(reportText, snapshot = {}) {
   const nextHeading = /^## .+$/m.exec(report.slice(afterHeading));
   const end = nextHeading ? afterHeading + nextHeading.index : report.length;
   const before = report.slice(0, start).trimEnd();
-  const after = report.slice(end).trimStart();
+  const after = report.slice(end).trim();
 
   return [before, section, after].filter(Boolean).join('\n\n') + '\n';
 }

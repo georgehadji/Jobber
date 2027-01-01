@@ -258,7 +258,7 @@ export function fold(observations, apps, profileDesired) {
       });
     }
   }
-  applications.sort((a, b) => a.num.localeCompare(b.num));
+  applications.sort((a, b) => a.num.localeCompare(b.num, undefined, { numeric: true }));
 
   const byCurrency = {};
   const byCompanyRole = {};
@@ -596,7 +596,7 @@ function selfTest() {
 }
 
 // --- Real sources ---
-const REPORT_FILE_RE = /^(\d{3})-.*-(\d{4}-\d{2}-\d{2})\.md$/;
+const REPORT_FILE_RE = /^(\d{3,})-.*-(\d{4}-\d{2}-\d{2})\.md$/;
 
 function collectSources() {
   const apps = {};

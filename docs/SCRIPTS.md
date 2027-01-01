@@ -756,8 +756,10 @@ npm run verify:portals
 ## reposts
 
 Repost detector. Reads `data/scan-history.tsv`, fuzzy-matches role titles per
-company, and flags any company+role listed 2+ times with different URLs
-within a 90-day window — a strong ghost-job / re-listing signal.
+company, and flags any company+role+location first seen on 2+ different days with
+different URLs within a 90-day window — a strong ghost-job / re-listing signal.
+Jobs first seen on the same day, or in different places, are parallel openings and
+are not flagged. `repostCount` is the number of days, not the number of links.
 
 ```bash
 npm run reposts                 # JSON
