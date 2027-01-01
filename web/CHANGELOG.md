@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.7.2](https://github.com/georgehadji/Jobber/compare/web-v0.7.1...web-v0.7.2) (2027-01-01)
+
+
+### Bug Fixes
+
+* **web:** stop the usage check from freezing the server ([c1bbb0f](https://github.com/georgehadji/Jobber/commit/c1bbb0fb954a9bec7ffb8bbb3aa027c2935ce53c))
+* **web:** stop the usage check from freezing the server ([0e63c59](https://github.com/georgehadji/Jobber/commit/0e63c591be9a13681ed44a7724918d8d11751a54))
+
 ## [0.7.1](https://github.com/georgehadji/Jobber/compare/web-v0.7.0...web-v0.7.1) (2027-01-01)
 
 
