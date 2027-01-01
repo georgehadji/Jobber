@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import yaml from "js-yaml";
+import * as yaml from "js-yaml";
 import { jobberRoot } from "@/lib/jobber";
 import { machineFromDoc, REGISTRY_FALLBACK_DOC, type StateMachineView } from "@/lib/core/state-model";
 

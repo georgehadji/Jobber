@@ -8,7 +8,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import yaml from "js-yaml";
+import * as yaml from "js-yaml";
 import "./alias-hooks.mjs"; // registry.ts imports "@/lib/core/state-model": needs the alias loader (dynamic import below)
 import { machineFromDoc } from "./src/lib/core/state-model.ts";
 import { postStatus } from "./src/lib/status-write.ts";
