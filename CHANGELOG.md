@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.31.4](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.3...jobber-v1.31.4) (2027-01-01)
+
+
+### Bug Fixes
+
+* compare Greek and other non-Latin names correctly ([4ac1ce6](https://github.com/georgehadji/Jobber/commit/4ac1ce627065cc8b57b5404897f794cfd9a3f4cf))
+* compare Greek and other non-Latin names correctly ([b0271db](https://github.com/georgehadji/Jobber/commit/b0271db3e843e19edf78d25aa16c183a46c0eb62))
+
 ## [1.31.3](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.2...jobber-v1.31.3) (2027-01-01)
 
 
