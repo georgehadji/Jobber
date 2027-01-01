@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.32.0](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.4...jobber-v1.32.0) (2027-01-01)
+
+
+### Features
+
+* count CV keyword coverage and limit the batch tailoring worker ([7df857b](https://github.com/georgehadji/Jobber/commit/7df857b97a543adea3495ba1bca4345ea5fb3b83))
+* count the keyword coverage of a tailored CV ([c27def4](https://github.com/georgehadji/Jobber/commit/c27def46afb1865ff6c9871a97263b90673156ee))
+
+
+### Bug Fixes
+
+* give the batch tailoring worker only the tools it needs ([94b8432](https://github.com/georgehadji/Jobber/commit/94b843205e09bbc6df70cc723488f55ed90987f0))
+* read CV payload text as plain text in cv-coverage ([a70b2b4](https://github.com/georgehadji/Jobber/commit/a70b2b41641c79912e731064ed69a588764c4e60))
+
 ## [1.31.4](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.3...jobber-v1.31.4) (2027-01-01)
 
 
