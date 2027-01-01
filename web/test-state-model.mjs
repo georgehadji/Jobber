@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import yaml from "js-yaml";
+import * as yaml from "js-yaml";
 import {
   machineFromDoc, findState, resolveCell, canonStatus, displayStates, displayLabels, tabValues, funnelStages,
   legalMoves, correctionPrompt, terminalHint, statesProse, STATE_ID, REGISTRY_FALLBACK_DOC,

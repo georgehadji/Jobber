@@ -1,6 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
-import yaml from "js-yaml";
+import * as yaml from "js-yaml";
 import { jobberRoot } from "@/lib/jobber";
 import { atomicWriteWithBackup } from "@/lib/core/safe-write";
 
@@ -82,7 +82,9 @@ export async function POST(req: Request) {
   } else {
     let parsed: unknown;
     try {
-      parsed = yaml.load(fs.readFileSync(file, "utf8"));
+      const text = fs.readFileSync(file, "utf8");
+      // yaml.load throws on a file without content; an empty or comments-only profile holds nothing to lose.
+      parsed = /^\s*[^\s#]/m.test(text) ? yaml.load(text) : null;
     } catch {
       return Response.json({ error: "config/profile.yml exists but is not valid YAML — refusing to overwrite it." }, { status: 409 });
     }

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import yaml from "js-yaml";
+import * as yaml from "js-yaml";
 
 const { legitimacyTone } = await import("./src/lib/format.ts");
 const { LEGITIMACY_TIERS } = await import("./src/lib/core/state-model.ts");
