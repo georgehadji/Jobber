@@ -44,6 +44,14 @@ export const REGISTRY_FALLBACK_DOC = {
     "hired": [],
   } as Record<string, string[]>,
 };
+
+/** templates/machines/legitimacy-tier.yml: each tier with its web badge tone (the yml `groups:`). legitimacyTone() matches against it. */
+export const LEGITIMACY_TIERS: { id: string; label: string; aliases: string[]; tone: "good" | "warn" | "bad" | "muted" }[] = [
+  { id: "unconfirmed", label: "Unconfirmed", aliases: ["unknown"], tone: "muted" },
+  { id: "high-confidence", label: "High Confidence", aliases: ["high_confidence", "Güvenilir", "Висока впевненість", "高置信度", "高信心", "ثقة عالية"], tone: "good" },
+  { id: "proceed-with-caution", label: "Proceed with Caution", aliases: ["proceed_with_caution", "Dikkatli İlerle", "Обережно", "谨慎推进", "審慎推進", "تقدم بحذر"], tone: "warn" },
+  { id: "suspicious", label: "Suspicious", aliases: ["Şüpheli", "Підозріло", "疑似虚假", "疑似虚假/已过期", "疑似虛假", "疑似虛假／已過期", "مشبوهة"], tone: "bad" },
+];
 // <<< machine:application-status:ts:end
 
 export type MachineState = {

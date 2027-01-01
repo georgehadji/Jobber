@@ -44,8 +44,8 @@ function sandbox() {
     try {
       const r = spawnSync(NODE, [join(ROOT, 'merge-tracker.mjs')], { cwd: sb.tmp, env: sb.env, encoding: 'utf-8', timeout: 60000 });
       const after = glyphs(readFileSync(sb.tracker, 'utf-8'));
-      eq('merge-tracker upgrades a ❌ row to ✅ but leaves the — row alone (declared: missing -> generated only)', [r.status, after], [0, ['✅', '—', '✅']]);
-      eq('...which is a declared edge for the ❌ row, and the same machine declares — -> generated too (sync-pdf-flags\'s job)',
+      eq('merge-tracker upgrades both the ❌ and the — row to ✅ (shared pdfCellUpgradable rule; was ❌ only before M17)', [r.status, after], [0, ['✅', '✅', '✅']]);
+      eq('...both are declared edges of the machine (missing and not-applicable -> generated)',
         [check(machine, '❌', '✅').kind, check(machine, '—', '✅').kind], ['forward', 'forward']);
     } finally { rmSync(sb.tmp, { recursive: true, force: true }); }
   }
@@ -89,7 +89,7 @@ for (const f of ['merge-tracker.mjs', 'sync-pdf-flags.mjs']) {
   let msg = null; try { stateAlias(machine, 'nope'); } catch (e) { msg = e.message; }
   eq('control: an unknown state id throws instead of yielding undefined', /no state "nope"/.test(msg ?? ''), true);
 }
-// the cell can also hold a path or be blank: sync-pdf-flags upgrades those, merge-tracker leaves them (asymmetry pinned)
+// the cell can also hold a path or be blank: a blank cell is `missing` (both writers upgrade it); a path is unknown -> flagged, never overwritten
 {
   const mk = (n, co, cell) => `| ${n} | 2026-01-0${n} | ${co} | Eng | 4.0/5 | Evaluated | ${cell} | [${n}](reports/${n}-${co.toLowerCase()}.md) | |`;
   const tracker = ['# Applications Tracker', '', '| # | Date | Company | Role | Score | Status | PDF | Report | Notes |', '|---|------|---------|------|-------|--------|-----|--------|-------|',
@@ -105,7 +105,7 @@ for (const f of ['merge-tracker.mjs', 'sync-pdf-flags.mjs']) {
   };
   const m = run('merge-tracker.mjs'), sy = run('sync-pdf-flags.mjs');
   if (m && sy) {
-    eq('merge-tracker leaves a path-valued and a blank PDF cell alone (it upgrades only the missing glyph)', m, ['output/a.pdf', '']);
-    eq('control: sync-pdf-flags upgrades both (anything that is not the generated glyph)', sy, ['\u2705', '\u2705']);
+    eq('merge-tracker leaves a path-valued PDF cell alone and upgrades a blank (missing) one', m, ['output/a.pdf', '\u2705']);
+    eq('sync-pdf-flags agrees: path untouched, blank upgraded (M17: no more overwriting a path)', sy, ['output/a.pdf', '\u2705']);
   }
 }

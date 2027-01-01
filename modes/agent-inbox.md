@@ -23,8 +23,13 @@ node agent-inbox.mjs add "run a scan and triage anything new"
 ```bash
 node agent-inbox.mjs list            # pending items
 node agent-inbox.mjs list --all      # include resolved items
-node agent-inbox.mjs resolve 1 --result "scored 4.3 — report 012"
+node agent-inbox.mjs resolve 1 --expect "acme.com/jobs/42" --result "scored 4.3 — report 012"
 ```
+
+`resolve <n>` is positional on the pending list, so it silently hits a different
+item if the inbox changed since you ran `list`. **Always pass `--expect "<text>"`**
+(a distinctive fragment of the item): the command refuses, writing nothing, unless
+item `<n>` contains that text, and tells you what item `<n>` actually is.
 
 `data/agent-inbox.md` is user-layer (gitignored). Items look like:
 
@@ -40,7 +45,7 @@ node agent-inbox.mjs resolve 1 --result "scored 4.3 — report 012"
 2. Run each **unchecked** item top-to-bottom by routing it to the right mode
    (a URL → `auto-pipeline`; "follow-up" → `followup`; "scan" → `scan`; etc.).
 3. After each, mark it `[x]` and append `→ result: <one line>` — either by hand
-   or with `node agent-inbox.mjs resolve <n> --result "..."`.
+   or with `node agent-inbox.mjs resolve <n> --expect "<item text>" --result "..."`.
 4. Items that need **live user input** (a mock interview, a pasted transcript, a
    decision, anything that would submit an application) → do **not** run them;
    ask the user to start them instead. The inbox never bypasses human review.

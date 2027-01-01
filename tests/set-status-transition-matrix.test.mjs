@@ -190,6 +190,26 @@ try {
     else fail(`${tag} with --force: exit ${forced.code}, cell "${forced.cell}", log ${JSON.stringify(forced.log)}`);
   }
 
+  // ── refusal wording (Phase 6): one sentence per fact, the legal move named, --force said once ──
+  const [plainRef, decoratedRef] = await Promise.all([attempt('Rejected', 'Applied', false), attempt('Rejected 2026-02-01', 'Interview', false)]);
+  if (!plainRef || !decoratedRef) warn('refusal wording: fixture/spawn failed — not verified');
+  else {
+    const wantPlain = 'Illegal status transition: Rejected → Applied. Rejected is a terminal state, so the only legal move is to keep it as Rejected. Re-run with --force to override.';
+    const wantDecorated = 'Illegal status transition: Rejected 2026-02-01 → Interview. Rejected is a terminal state, so the only legal move is to keep it as Rejected. (Status cell "Rejected 2026-02-01" read as Rejected.) Re-run with --force to override.';
+    const bad = [[plainRef, wantPlain], [decoratedRef, wantDecorated]]
+      .filter(([r, want]) => r.json?.error !== want || r.stderr !== `❌ ${want}\n`)
+      .map(([r, want]) => `want ${JSON.stringify(want)}, got json ${JSON.stringify(r.json?.error)} / stderr ${JSON.stringify(r.stderr)}`);
+    // The gate's full sentence stays available to machine callers as `reason`.
+    if (!/^Illegal transition Rejected -> Applied: .*Legal moves from Rejected: Rejected\./.test(plainRef.json?.reason ?? '')) bad.push(`reason ${JSON.stringify(plainRef.json?.reason)}`);
+    if (bad.length === 0) pass('terminal refusal: exact message names the legal move, says --force once; gate text kept in `reason`');
+    else fail(`terminal refusal wording: ${bad.join(' | ')}`);
+    // Control: a legal live move from the same machine prints no refusal at all.
+    const okMove = await attempt('Applied', 'Interview', false);
+    if (!okMove) warn('refusal wording control: fixture/spawn failed — not verified');
+    else if (okMove.code === 0 && okMove.json?.error === undefined && !/Illegal/.test(okMove.stderr)) pass('control: Applied -> Interview prints no refusal');
+    else fail(`control Applied -> Interview: exit ${okMove.code}, error ${JSON.stringify(okMove.json?.error)}, stderr ${JSON.stringify(okMove.stderr)}`);
+  }
+
   // ── unknown-from: an unresolvable cell is a live row — allowed, warning visible, never terminal ──
   const unk = await attempt('Waiting on recruiter', 'Interview', false);
   if (!unk) warn('unknown-from case: fixture/spawn failed — not verified');

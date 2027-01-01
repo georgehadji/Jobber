@@ -3,7 +3,7 @@
 // core: normalize-statuses.mjs (aliases) + the Go TUI dashboard (score/status
 // colours = the current state-of-the-art).
 
-import { canonStatus, type StateMachineView } from "@/lib/core/state-model";
+import { canonStatus, LEGITIMACY_TIERS, type StateMachineView } from "@/lib/core/state-model";
 
 // Status tokens come from the application-status machine (templates/states.yml, read by
 // lib/core/states.ts); callers pass it in (server: readMachine(), client: useMachine()).
@@ -45,8 +45,25 @@ export function scoreTone(score: string): "good" | "warn" | "bad" | "muted" {
   return "muted";
 }
 
-/** Block-G legitimacy tier → tone. */
+/** Tone lookup built from the registry (templates/machines/legitimacy-tier.yml): id, label and every alias. */
+const LEGIT_TONE = new Map<string, "good" | "warn" | "bad" | "muted">(
+  LEGITIMACY_TIERS.flatMap((t) => [t.id, t.label, ...t.aliases].map((k) => [k.trim().toLowerCase(), t.tone] as const)),
+);
+
+/** Strip the rendered-row decoration: a leading emoji/symbol prefix and a trailing " — reason" / " - reason". */
+function bareTier(l: string): string {
+  return l
+    .replace(/^[^\p{L}\p{N}]+/u, "")
+    .replace(/\s+[—–-]\s+.*$/u, "")
+    .trim()
+    .toLowerCase();
+}
+
+/** Block-G legitimacy tier → tone. Exact registry match first (translated labels included); the legacy
+ *  substring rules remain only as a fallback for spellings no alias covers. */
 export function legitimacyTone(l: string): "good" | "warn" | "bad" | "muted" {
+  const exact = LEGIT_TONE.get(bareTier(l));
+  if (exact) return exact;
   const s = l.toLowerCase();
   if (s.includes("high") || s.includes("confian") || s.includes("legit")) return "good";
   if (s.includes("caution") || s.includes("precau") || s.includes("caut")) return "warn";

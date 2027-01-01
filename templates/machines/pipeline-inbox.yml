@@ -1,0 +1,44 @@
+# Jobber — pipeline inbox row machine (STATE-MACHINES-PLAN M7 / 6.2).
+# One checkbox row of data/pipeline.md (the URL inbox). DECLARED FROM TODAY'S CODE
+# (lib/pipeline-inbox.mjs parseInbox/markProcessed/markError/appendPending); nothing here is enforced.
+# Protocol for the agent: modes/pipeline.md.
+#
+#   - [ ] {url} | {company} | {role}                                   pending
+#   - [x] {ref} | {url} | {company} | {role} | {score} | PDF ✅/❌      processed
+#   - [!] {original row} — Error: {reason}                              error
+#
+# Encodings the READER tolerates (the writer is single-form): a processed row either MOVED to the
+# Processed section (what markProcessed and reconcile-pipeline.mjs write) or flipped IN PLACE inside
+# Pending (a legacy form), optionally `~~struck~~`; `[X]` parses like `[x]`. An error row stays in place.
+#
+# KNOWN GAPS (declared, deliberately NOT fixed here):
+#   - no code path re-queues a row: processed and error never return to pending by script;
+#     a person re-queues an error row by editing `[!]` back to `[ ]` by hand (and trimming the suffix);
+#   - the checkbox is the only state; the section a row sits in (Pending/Processed) is a second,
+#     language-dependent signal that can disagree with it (the in-place `[x]` form).
+id: pipeline-inbox
+persisted_in: data/pipeline.md (checkbox of each `- [ ]` / `- [x]` / `- [!]` row)
+initial: pending
+states:
+  - id: pending
+    label: Pending
+    aliases: ["[ ]"]
+    terminal: false
+    description: Unchecked row awaiting evaluation. Appended by scan.mjs and other scanners (appendPending), by plugins.mjs, or pasted by hand. Only a pending row is matched by markProcessed and markError
+  - id: processed
+    label: Processed
+    aliases: ["[x]", "x"]
+    terminal: true
+    description: Evaluated row. markProcessed moves it to the top of the Processed section as `- [x] {ref} | {url} | {company} | {role} | {score} | PDF {✅|❌}`; reconcile-pipeline.mjs moves batch-processed rows the same way; the reader also accepts the legacy in-place flip. Script-terminal; a person can still un-check it by hand
+  - id: error
+    label: Error
+    aliases: ["[!]", "!"]
+    terminal: true
+    description: Row whose evaluation failed. markError rewrites it in place as `- [!] {original row} — Error {reason}` with the reason capped at 120 chars. No script re-queues it; a manual re-queue is a hand edit of the marker back to `[ ]`
+transitions:
+  pending: [processed, error]
+policy:
+  backward_between_live: forbidden
+  unknown_input: reject
+  exit_terminal: force
+writers: [lib/pipeline-inbox.mjs, scan.mjs, scan-ats-full.mjs, openrouter-runner.mjs, reconcile-pipeline.mjs, plugins.mjs, doctor.mjs]

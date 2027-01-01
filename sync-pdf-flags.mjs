@@ -20,6 +20,7 @@ import { extractTrackerReportNumbers, resolveColumns, parseTrackerRow } from './
 import { rebuildRow, resolveTrackerPath, openTrackerTransaction } from './tracker-utils.mjs';
 import { loadMachine } from './lib/state-machine.mjs';
 import { stateAlias } from './lib/machine-vocab.mjs';
+import { pdfCellUpgradable, pdfCellKnown } from './lib/pdf-flag.mjs';
 
 const JOBBER = dirname(fileURLToPath(import.meta.url));
 const APPS_FILE = resolveTrackerPath(JOBBER);
@@ -83,6 +84,7 @@ const colmap = resolveColumns(lines);
 
 let updated = 0;
 let unchanged = 0;
+const flagged = [];
 
 for (let i = 0; i < lines.length; i++) {
   const row = parseTrackerRow(lines[i], colmap);
@@ -92,7 +94,7 @@ for (let i = 0; i < lines.length; i++) {
   const hasPdf = reportNums.some(num => manifestReports.has(num));
   
   if (hasPdf) {
-    if (row.pdf !== PDF_GENERATED) {
+    if (pdfCellUpgradable(row.pdf)) {
       const parts = lines[i].split('|').map(s => s.trim());
       // parts includes leading empty string, so its length is at least colmap max + 1
       while (parts.length <= colmap.pdf) parts.push('');
@@ -106,6 +108,11 @@ for (let i = 0; i < lines.length; i++) {
       }
     } else {
       unchanged++;
+      // unknown_input: flag (pdf-flag machine) — report, never overwrite (e.g. a PDF path in the cell)
+      if (!pdfCellKnown(row.pdf)) {
+        flagged.push({ num: row.num, company: row.company, cell: row.pdf });
+        if (!flags.json) console.log(`⚠️  #${row.num} ${row.company}: unrecognised PDF cell "${row.pdf}" left untouched (report has a generated PDF)`);
+      }
     }
   }
 }
@@ -123,7 +130,7 @@ if (updated > 0 && !flags.dryRun) {
 
 transaction.close();
 
-const result = { updated, unchanged, dryRun: flags.dryRun };
+const result = { updated, unchanged, flagged, dryRun: flags.dryRun };
 if (flags.json) {
   console.log(JSON.stringify(result, null, 2));
 } else {

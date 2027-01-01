@@ -196,6 +196,7 @@ const SYSTEM_PATHS = [
   'lib/machine-blocks.mjs',
   'lib/state-machine.mjs',
   'lib/machine-vocab.mjs',
+  'lib/pdf-flag.mjs',
   'lib/status-gate.mjs',
   'lib/closing-date.mjs',
   'lib/status-extra-aliases.mjs',
