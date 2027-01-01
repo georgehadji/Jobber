@@ -14,10 +14,10 @@
 // right. A minimal xref/trailer/%%EOF is still appended for realism.
 
 /**
- * @param {{ withToUnicode?: boolean, lines?: string[] }} [options]
+ * @param {{ withToUnicode?: boolean, lines?: string[], rawOps?: (encodeLine: (line: string) => string) => string }} [options]
  * @returns {Buffer}
  */
-export function buildFixturePdf({ withToUnicode = true, lines } = {}) {
+export function buildFixturePdf({ withToUnicode = true, lines, rawOps } = {}) {
   const content = lines ?? [
     'Jane Doe',
     'jane.doe@example.com · +1 555 0100',
@@ -45,7 +45,7 @@ export function buildFixturePdf({ withToUnicode = true, lines } = {}) {
     ops.push(`BT\n/F1 12 Tf\n1 0 0 -1 10 ${y} Tm\n<${encodeLine(line)}> Tj\nET`);
     y += 20;
   }
-  const contentStream = ops.join('\n');
+  const contentStream = rawOps ? rawOps(encodeLine) : ops.join('\n');
 
   const objects = [];
   objects.push({ id: '1 0', dict: '<</Type /Catalog /Pages 2 0 R>>' });
