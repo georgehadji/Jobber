@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.31.3](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.2...jobber-v1.31.3) (2027-01-01)
+
+
+### Bug Fixes
+
+* stop false reposts, skipped salary reports and leftover form answers ([c03039e](https://github.com/georgehadji/Jobber/commit/c03039edfb8b8863e1b5933dbed1f3da6fb10818))
+* stop false reposts, skipped salary reports and leftover form answers ([20c4665](https://github.com/georgehadji/Jobber/commit/20c4665abbfa68dd64746f0770f3a691b117c391))
+
 ## [1.31.2](https://github.com/georgehadji/Jobber/compare/jobber-v1.31.1...jobber-v1.31.2) (2027-01-01)
 
 
