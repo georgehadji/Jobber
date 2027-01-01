@@ -237,6 +237,7 @@ const SYSTEM_PATHS = [
   'copied-phrases.mjs',
   'save-posting.mjs',
   'requirement-coverage.mjs',
+  'cv-coverage.mjs',
   'discover-ats.mjs',
   'discover-ats.test.mjs',
   'check-table-freshness.mjs',

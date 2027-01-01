@@ -26,7 +26,17 @@ const eq = (label, got, want) => (JSON.stringify(got) === JSON.stringify(want) ?
     const after = (flag) => (seen.includes(flag) ? seen[seen.indexOf(flag) + 1] : null);
     const runnerDeny = readFileSync(join(ROOT, 'batch', 'batch-runner.sh'), 'utf-8').match(/--disallowedTools "([^"]+)"/)?.[1];
     eq('batch-tailor starts one claude worker', [r.status, seen[0]], [0, 'claude']);
-    eq('...with the deny list of batch-runner.sh', [Boolean(runnerDeny), after('--disallowedTools')], [true, runnerDeny]);
+    eq('...with at least the deny list of batch-runner.sh', [Boolean(runnerDeny), String(after('--disallowedTools')).startsWith(`${runnerDeny},`)], [true, true]);
+    const denied = String(after('--disallowedTools')).split(',');
+    eq('...and no edits to the scripts it may run', ['Edit(*.mjs)', 'Edit(package.json)', 'Edit(node_modules/**)'].filter((r) => !denied.includes(r)), []);
+    eq('...refusing every tool that is not listed', [after('--permission-mode'), seen.includes('--dangerously-skip-permissions')], ['dontAsk', false]);
+    const allowed = String(after('--allowedTools')).split(',');
+    eq('...no open-ended shell, and no sub-agents', allowed.filter((t) => /^(Bash|Task|Agent|PowerShell)$|^Bash\((node|npm|npx)( run)? \*\)$|node -/.test(t)), []);
+    // Every command the numbered steps of the mode tell the worker to run must be allowed.
+    const steps = readFileSync(join(ROOT, 'modes', 'pdf.md'), 'utf-8').split('## ATS Rules')[0];
+    const commands = [...new Set([...steps.matchAll(/`(node [\w-]+\.mjs|npm run [\w:-]+)/g)].map((m) => m[1]))];
+    eq('the mode names its commands', [commands.includes('node generate-pdf.mjs'), commands.includes('node cv-coverage.mjs')], [true, true]);
+    eq('...and the worker may run each of them', commands.filter((c) => !allowed.includes(`Bash(${c} *)`)), []);
     eq('...without the MCP servers of the user', seen.includes('--strict-mcp-config'), true);
     eq('...and the deny list does not swallow the next flag', seen[seen.indexOf('--disallowedTools') + 2], '--append-system-prompt-file');
   } finally {

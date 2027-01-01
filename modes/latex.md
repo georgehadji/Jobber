@@ -19,7 +19,8 @@ Export a tailored, ATS-optimized CV as a `.tex` file and compile it to PDF via `
 13. Run: `node generate-latex.mjs output/cv-{candidate}-{company}-{YYYY-MM-DD}.tex output/cv-{candidate}-{company}-{YYYY-MM-DD}.pdf`
     *(Replace `{candidate}`, `{company}`, `{YYYY-MM-DD}` with actual values.)*
 14. If `layout` in the output lists problems, fix them as `modes/pdf.md` describes under **Layout warnings**, and rerun.
-15. Report: .tex path, .pdf path, file sizes, section count, keyword coverage %
+15. Count the keyword coverage, never estimate it: `node cv-coverage.mjs /tmp/cv-{candidate}-{company}.json --keywords "{the keywords from Step 4, separated by commas}" --summary`. Never add a keyword that `cv.md` does not support. If the command fails, say that coverage was not measured.
+16. Report: .tex path, .pdf path, file sizes, section count, and both percentages from Step 15
 
 **Requires:** `tectonic` (preferred — `brew install tectonic`, auto-downloads packages) or `pdflatex` (MiKTeX / TeX Live) on PATH.
 
